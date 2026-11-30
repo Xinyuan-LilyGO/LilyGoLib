@@ -1,7 +1,14 @@
 name: LvglExamples
+run-name: LVGL examples (${{ inputs.full_matrix && 'all boards' || 'default coverage' }})
 
 on:
   workflow_dispatch:
+    inputs:
+      full_matrix:
+        description: Build LVGL examples on all boards
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   run-lvgl-examples:
@@ -10,3 +17,4 @@ jobs:
       category: lvgl
       boards_file: .github/examples/boards.json
       examples_file: .github/examples/lvgl_examples.json
+      full_matrix: ${{ inputs.full_matrix }}

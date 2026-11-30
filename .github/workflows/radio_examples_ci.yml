@@ -1,7 +1,14 @@
 name: RadioExamples
+run-name: Radio examples (${{ inputs.full_matrix && 'all boards' || 'default coverage' }})
 
 on:
   workflow_dispatch:
+    inputs:
+      full_matrix:
+        description: Build every supported board and example combination
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   run-radio-examples:
@@ -10,3 +17,4 @@ jobs:
       category: radio
       boards_file: .github/examples/boards.json
       examples_file: .github/examples/radio_examples.json
+      full_matrix: ${{ inputs.full_matrix }}

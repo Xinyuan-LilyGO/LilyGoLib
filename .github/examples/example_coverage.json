@@ -1,0 +1,28 @@
+{
+    "representative_board": "tlora_pager",
+    "categories": {
+        "lvgl": {
+            "default": "representative"
+        },
+        "base": {
+            "default": "all",
+            "representative_examples": [
+                "peripheral/GPSFullExample/GPSFullExample.ino",
+                "peripheral/RTC_TimeLib/RTC_TimeLib.ino",
+                "peripheral/RTC_TimeSynchronization/RTC_TimeSynchronization.ino",
+                "peripheral/SD_Speed/SD_Speed.ino",
+                "peripheral/SD_time/SD_time.ino",
+                "sensor/BHI260AP_6DoF/BHI260AP_6DoF.ino"
+            ]
+        },
+        "radio": {
+            "default": "representative",
+            "all_board_examples": [
+                "radio/LR1121/LR11x0_Transmit/LR11x0_Transmit.ino",
+                "radio/SI4432/Si4432_Transmit/Si4432_Transmit.ino",
+                "radio/SX1262/SX126x_Transmit/SX126x_Transmit.ino",
+                "radio/SX1280/SX128x_Transmit/SX128x_Transmit.ino"
+            ]
+        }
+    }
+}

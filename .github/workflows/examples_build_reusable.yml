@@ -15,100 +15,139 @@ on:
         description: Path to examples JSON array file
         required: true
         type: string
+      full_matrix:
+        description: Build every supported board and example combination
+        type: boolean
+        default: false
+      batch_size:
+        description: Maximum examples per board job
+        type: number
+        default: 5
+
+permissions:
+  contents: read
+
+concurrency:
+  group: examples-${{ inputs.category }}-${{ github.ref }}-${{ inputs.full_matrix }}
+  cancel-in-progress: true
+
+env:
+  ESP32_CORE_VERSION: 3.3.10
+  THIRDPARTY_REPOSITORY: https://github.com/Xinyuan-LilyGO/LilyGoLib-ThirdParty.git
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   prepare-matrix:
     runs-on: ubuntu-latest
     outputs:
-      boards: ${{ steps.read-matrix.outputs.boards }}
-      examples: ${{ steps.read-matrix.outputs.examples }}
+      matrix: ${{ steps.read-matrix.outputs.matrix }}
+      has_builds: ${{ steps.read-matrix.outputs.has_builds }}
+      thirdparty_ref: ${{ steps.thirdparty-ref.outputs.ref }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Read matrix JSON files
+      - name: Select supported builds and create batches
         id: read-matrix
+        env:
+          CATEGORY: ${{ inputs.category }}
+          BOARDS_FILE: ${{ inputs.boards_file }}
+          EXAMPLES_FILE: ${{ inputs.examples_file }}
+          FULL_MATRIX: ${{ inputs.full_matrix }}
+          BATCH_SIZE: ${{ inputs.batch_size }}
         run: |
-          BOARDS_JSON=$(jq -c . "${{ inputs.boards_file }}")
-          EXAMPLES_JSON=$(jq -c . "${{ inputs.examples_file }}")
-          echo "boards=$BOARDS_JSON" >> "$GITHUB_OUTPUT"
-          echo "examples=$EXAMPLES_JSON" >> "$GITHUB_OUTPUT"
+          args=(--category "$CATEGORY" --boards-file "$BOARDS_FILE"
+                --examples-file "$EXAMPLES_FILE" --batch-size "$BATCH_SIZE")
+          if [[ "$FULL_MATRIX" == "true" ]]; then
+            args+=(--full-matrix)
+          fi
+          python3 .github/scripts/generate_build_matrix.py "${args[@]}"
+
+      - name: Resolve ThirdParty revision
+        if: steps.read-matrix.outputs.has_builds == 'true'
+        id: thirdparty-ref
+        run: |
+          ref=$(git ls-remote "$THIRDPARTY_REPOSITORY" HEAD | cut -f1)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Cache ThirdParty libraries
+        if: steps.read-matrix.outputs.has_builds == 'true'
+        id: cache-thirdparty
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/lilygo-thirdparty
+          key: thirdparty-v2-${{ runner.os }}-${{ steps.thirdparty-ref.outputs.ref }}
+
+      - name: Download ThirdParty libraries
+        if: steps.read-matrix.outputs.has_builds == 'true' && steps.cache-thirdparty.outputs.cache-hit != 'true'
+        env:
+          THIRDPARTY_REF: ${{ steps.thirdparty-ref.outputs.ref }}
+        run: |
+          thirdparty_dir="$RUNNER_TEMP/lilygo-thirdparty"
+          git init --quiet "$thirdparty_dir"
+          git -C "$thirdparty_dir" remote add origin "$THIRDPARTY_REPOSITORY"
+          git -C "$thirdparty_dir" fetch --depth=1 origin "$THIRDPARTY_REF"
+          git -C "$thirdparty_dir" checkout --quiet --detach FETCH_HEAD
 
   Arduino-Build:
+    name: Arduino-Build (${{ matrix.board }}, batch ${{ matrix.batch }})
     needs: prepare-matrix
+    if: needs.prepare-matrix.outputs.has_builds == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        board: ${{ fromJSON(needs.prepare-matrix.outputs.boards) }}
-        sketch: ${{ fromJSON(needs.prepare-matrix.outputs.examples) }}
-
+      matrix: ${{ fromJSON(needs.prepare-matrix.outputs.matrix) }}
     env:
-      SKETCH: ${{ matrix.sketch }}
       LILYGO_BOARD_TYPE: ${{ matrix.board }}
-
+      EXAMPLES_JSON: ${{ toJSON(matrix.examples) }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
 
       - name: Setup arduino-cli
         uses: arduino/setup-arduino-cli@v2
 
+      - name: Cache ESP32 core and indexes
+        id: cache-esp32
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino-esp32-v2-${{ runner.os }}-${{ env.ESP32_CORE_VERSION }}
+
       - name: Configure arduino-cli
         run: |
+          arduino-cli config init --overwrite
           arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_dev_index.json
-          arduino-cli core update-index
-
-      - name: Cache ESP32 core
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.arduino15/packages/esp32
-          key: esp32-core-${{ runner.os }}-${{ hashFiles('.github/workflows/examples_build_reusable.yml') }}
-          restore-keys: |
-            esp32-core-${{ runner.os }}-
 
       - name: Install ESP32 core
-        run: arduino-cli core install esp32:esp32@3.3.10
-
-      - name: Check ci.json
-        id: check_json
+        if: steps.cache-esp32.outputs.cache-hit != 'true'
         run: |
-          python .github/scripts/check_ci_json.py \
-            --dir-path "$PWD/examples/$(dirname "$SKETCH")" \
-            --board "$LILYGO_BOARD_TYPE"
+          arduino-cli core update-index
+          arduino-cli core install "esp32:esp32@$ESP32_CORE_VERSION"
 
-      - name: Cache ThirdParty libraries
-        if: steps.check_json.outputs.should_build == 'true'
+      - name: Restore ThirdParty libraries
         id: cache-thirdparty
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
-          path: ~/Arduino/libraries/LilyGoLib-ThirdParty
-          key: thirdparty-${{ runner.os }}-${{ inputs.category }}-${{ hashFiles('.github/workflows/examples_build_reusable.yml') }}
-          restore-keys: |
-            thirdparty-${{ runner.os }}-${{ inputs.category }}-
-            thirdparty-${{ runner.os }}-
+          path: ${{ runner.temp }}/lilygo-thirdparty
+          key: thirdparty-v2-${{ runner.os }}-${{ needs.prepare-matrix.outputs.thirdparty_ref }}
 
-      - name: Install ThirdParty
-        if: steps.check_json.outputs.should_build == 'true' && steps.cache-thirdparty.outputs.cache-hit != 'true'
+      - name: Download ThirdParty libraries if cache is unavailable
+        if: steps.cache-thirdparty.outputs.cache-hit != 'true'
+        env:
+          THIRDPARTY_REF: ${{ needs.prepare-matrix.outputs.thirdparty_ref }}
         run: |
-          mkdir -p "$HOME/Arduino/libraries"
-          git clone https://github.com/Xinyuan-LilyGO/LilyGoLib-ThirdParty.git "$HOME/Arduino/libraries"
+          thirdparty_dir="$RUNNER_TEMP/lilygo-thirdparty"
+          git init --quiet "$thirdparty_dir"
+          git -C "$thirdparty_dir" remote add origin "$THIRDPARTY_REPOSITORY"
+          git -C "$thirdparty_dir" fetch --depth=1 origin "$THIRDPARTY_REF"
+          git -C "$thirdparty_dir" checkout --quiet --detach FETCH_HEAD
 
-      - name: Build examples
-        if: steps.check_json.outputs.should_build == 'true'
+      - name: Build example batch
         run: |
-          cd "$GITHUB_WORKSPACE"
-          DIR_PATH=$(dirname "$PWD/examples/$SKETCH")
-          echo "CATEGORY: ${{ inputs.category }}"
-          echo "RUN EXAMPLE PATH: $DIR_PATH"
-          echo "ACTIVE RADIO: ${{ steps.check_json.outputs.active_radio }}"
-          echo "SHOULD BUILD: ${{ steps.check_json.outputs.should_build }}"
-
-          arduino-cli compile \
-            -besp32:esp32:$LILYGO_BOARD_TYPE:UploadSpeed=921600,USBMode=hwcdc,CDCOnBoot=cdc,MSCOnBoot=default,DFUOnBoot=default,UploadMode=default,CPUFreq=240,PartitionScheme=app3M_fat9M_16MB,DebugLevel=none,LoopCore=1,EventsCore=1,EraseFlash=none,JTAGAdapter=default,Revision=${{ steps.check_json.outputs.active_radio }} \
-            --library . \
-            "$PWD/examples/$SKETCH"
+          python3 .github/scripts/compile_examples.py \
+            --board "$LILYGO_BOARD_TYPE" \
+            --examples-json "$EXAMPLES_JSON" \
+            --libraries "$RUNNER_TEMP/lilygo-thirdparty"
