@@ -1,9 +1,32 @@
+# Build output and local tooling state.
+/.pio/
+/build*/
+/make/
+/script/
+/test/
+/dist/
+/.vscode/
+/.idea/
+compile_commands.json
+*.ino.cpp
+*.ino.cpp.d
+*.o
+*.a
+*.elf
+*.map
+
+# Python tooling caches; keep distributable Arduino board archives trackable.
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local backup and diagnostic output.
 .DS_Store
-build
-make
-script
-.pio
-test
 *.bk
+*.bak
 *.log
 

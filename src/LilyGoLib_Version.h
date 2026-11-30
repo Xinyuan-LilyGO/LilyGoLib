@@ -5,6 +5,7 @@
  * @copyright Copyright (c) 2026  ShenZhen XinYuan Electronic Technology Co., Ltd
  * @date      2026-06-13
  *
+ * Defines the compile-time LilyGoLib version identifiers.
  */
 
 #pragma once
@@ -12,7 +13,7 @@
 /** Major version number (X.x.x) */
 #define LILYGOLIB_VERSION_MAJOR   0
 /** Minor version number (x.X.x) */
-#define LILYGOLIB_VERSION_MINOR   2
+#define LILYGOLIB_VERSION_MINOR   4
 /** Patch version number (x.x.X) */
 #define LILYGOLIB_VERSION_PATCH   0
 
@@ -32,4 +33,4 @@
                                              LILYGOLIB_VERSION_MINOR, \
                                              LILYGOLIB_VERSION_PATCH)
 
-#define LILYGOLIB_VERSION_STR   "v0.2.0"
+#define LILYGOLIB_VERSION_STR   "v0.4.0"
