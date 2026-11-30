@@ -1,4 +1,16 @@
+/**
+ * @file      lv_example_style_14.c
+ * @license   MIT
+ * @copyright Copyright (c) 2026  ShenZhen XinYuan Electronic Technology Co., Ltd
+ * @date      2026-11-30
+ *
+ * Demonstrates extending the display theme with an additional button style.
+ */
+
 #include <lvgl.h>
+#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 6
+#include <lvgl_private.h>
+#endif
 #if LV_USE_IMAGE
 
 static lv_style_t style_btn;

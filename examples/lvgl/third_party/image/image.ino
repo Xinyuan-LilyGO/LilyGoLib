@@ -1,15 +1,19 @@
 /**
- * @file      ImageDecoder.ino
+ * @file      image.ino
  * @author    Lewis He (lewishe@outlook.com)
  * @license   MIT
- * @copyright Copyright (c) 2023  Shenzhen Xinyuan Electronic Technology Co., Ltd
+ * @copyright Copyright (c) 2023  ShenZhen XinYuan Electronic Technology Co., Ltd
  * @date      2023-05-01
+ *
+ * Cycles through image files stored in the flash filesystem.
+ *
  * @Note      You need to upload the files from the data file to the FFat
  *            file system before using this example
  * @note      platfromio user use <pio run -t uploadfs> ,
  * *  Note that you need to place the sample data folder in the same level directory as <platformio. ini>
  */
 #include <LilyGoLib.h>
+#include <LilyGoLog.h>
 #include <LV_Helper.h>
 #include <FFat.h>
 
@@ -34,7 +38,7 @@ void setup(void)
     String file =  String("/") + filename[0];
     if (!FFat.exists(file)) {
         while (1) {
-            Serial.println("You need to upload the files from the data file to the FFat file system before using this example");
+            LILYGO_LOG_W("[lvgl-image] Upload the example data files to FFat before running this example");
             delay(1000);
         }
     }
@@ -45,7 +49,7 @@ void setup(void)
     lv_timer_create([](lv_timer_t *t) {
         static int i = 0;
         String fspath = LV_FS_POSIX_LETTER + String(":/") + filename[i];
-        lv_img_set_src((lv_obj_t *)t->user_data, fspath.c_str());
+        lv_img_set_src(static_cast<lv_obj_t *>(lv_timer_get_user_data(t)), fspath.c_str());
         i++;
         i %= sizeof(filename) / sizeof(filename[0]);
     }, 1000, img);
