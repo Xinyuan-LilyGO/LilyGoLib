@@ -24,5 +24,10 @@ flash, 8 MB OPI PSRAM, QIO flash mode, hardware USB CDC, a 3 MB application
 with 9.9 MB FATFS, and the CC1101 radio definition. Select V2 only for the
 XL9555/ST25R3916 hardware revision.
 
+Version 0.1.1 updates the USB product IDs. Update the package in Boards Manager
+if version 0.1.0 is already installed. USB-OTG (TinyUSB) firmware uses VID
+`0x303A` with PID `0x8419` for T-Embed-Plus and `0x841C` for T-Embed-Plus V2.
+Hardware CDC/JTAG and ROM download mode retain their chip-defined USB identity.
+
 Uninstall this package and select the official T-Embed-Plus board after
 support is included in a stable Arduino-ESP32 release.

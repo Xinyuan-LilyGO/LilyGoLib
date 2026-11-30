@@ -12,6 +12,28 @@
         {
           "name": "LILYGO T-Embed-Plus Temporary Support",
           "architecture": "esp32",
+          "version": "0.1.1",
+          "category": "Contributed",
+          "help": {
+            "online": "https://github.com/Xinyuan-LilyGO/LilyGoLib"
+          },
+          "url": "https://raw.githubusercontent.com/Xinyuan-LilyGO/LilyGoLib/master/arduino/temporary_t_embed_plus/dist/lilygo-t-embed-plus-temp-0.1.1.zip",
+          "archiveFileName": "lilygo-t-embed-plus-temp-0.1.1.zip",
+          "checksum": "SHA-256:c4b7f6c980bae0aca81fcaffd58184966fff78d4a1e8d9ed3f808d8b1698b7d9",
+          "size": "4654",
+          "boards": [
+            {
+              "name": "LilyGo T-Embed-Plus"
+            },
+            {
+              "name": "LilyGo T-Embed-Plus V2"
+            }
+          ],
+          "toolsDependencies": []
+        },
+        {
+          "name": "LILYGO T-Embed-Plus Temporary Support",
+          "architecture": "esp32",
           "version": "0.1.0",
           "category": "Contributed",
           "help": {

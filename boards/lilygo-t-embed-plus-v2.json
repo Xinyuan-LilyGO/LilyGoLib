@@ -16,7 +16,7 @@
     "f_cpu": "240000000L",
     "f_flash": "80000000L",
     "flash_mode": "qio",
-    "hwids": [["0x303A", "0x83F5"]],
+    "hwids": [["0x303A", "0x841C"]],
     "mcu": "esp32s3",
     "variant": "lilygo_tembed_plus_v2",
     "variants_dir": "variants"

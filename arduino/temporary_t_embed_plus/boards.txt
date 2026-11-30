@@ -19,6 +19,10 @@ menu.JTAGAdapter=JTAG Adapter
 #######################################################################
 
 lilygo_tembed_plus.name=LilyGo T-Embed-Plus
+lilygo_tembed_plus.vid.0=0x303A
+lilygo_tembed_plus.pid.0=0x8419
+lilygo_tembed_plus.upload_port.0.vid=0x303A
+lilygo_tembed_plus.upload_port.0.pid=0x8419
 
 lilygo_tembed_plus.bootloader.tool=esp32:esptool_py
 lilygo_tembed_plus.bootloader.tool.default=esp32:esptool_py
@@ -69,6 +73,10 @@ lilygo_tembed_plus.build.memory_type={build.boot}_{build.psram_type}
 #######################################################################
 
 lilygo_tembed_plus_v2.name=LilyGo T-Embed-Plus V2
+lilygo_tembed_plus_v2.vid.0=0x303A
+lilygo_tembed_plus_v2.pid.0=0x841C
+lilygo_tembed_plus_v2.upload_port.0.vid=0x303A
+lilygo_tembed_plus_v2.upload_port.0.pid=0x841C
 
 lilygo_tembed_plus_v2.bootloader.tool=esp32:esptool_py
 lilygo_tembed_plus_v2.bootloader.tool.default=esp32:esptool_py

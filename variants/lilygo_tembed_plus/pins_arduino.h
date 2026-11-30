@@ -1,10 +1,19 @@
+/**
+ * @file      pins_arduino.h
+ * @license   MIT
+ * @copyright Copyright (c) 2026  ShenZhen XinYuan Electronic Technology Co., Ltd
+ * @date      2026-11-30
+ *
+ * Defines Arduino pin assignments and USB identity for T-Embed-Plus.
+ */
+
 #ifndef Pins_Arduino_h
 #define Pins_Arduino_h
 
 #include <stdint.h>
 
 #define USB_VID 0x303A
-#define USB_PID 0x83F5
+#define USB_PID 0x8419
 #define USB_MANUFACTURER "LILYGO"
 #define USB_PRODUCT "T-Embed-Plus"
 
