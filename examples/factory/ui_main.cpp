@@ -137,6 +137,10 @@ static bool paw_launcher_adapter_active = false;
 static bool factory_launcher_visible = false;
 static PawLauncherGesture paw_launcher_gesture;
 static lv_obj_t *paw_launcher_cursor = NULL;
+static lv_obj_t *paw_launcher_cursor_outline = NULL;
+static lv_obj_t *paw_launcher_cursor_line = NULL;
+static uint32_t paw_launcher_contact_start = 0;
+static constexpr uint32_t PAW_CURSOR_DELAY_MS = 400;
 static bool paw_launcher_wait_release = false;
 static bool paw_launcher_setting_up_app = false;
 static bool paw_launcher_focusing = false;
@@ -714,24 +718,36 @@ static bool factory_paw_launcher_bounds(lv_area_t &area)
 static void factory_paw_launcher_cursor_style(void)
 {
     if (!paw_launcher_cursor) return;
-    lv_obj_set_style_bg_color(paw_launcher_cursor, UI_COLOR_ACCENT, 0);
-    lv_obj_set_style_border_color(paw_launcher_cursor, UI_COLOR_TEXT_PRIMARY, 0);
+    lv_obj_set_style_line_color(paw_launcher_cursor_outline, UI_COLOR_TEXT_PRIMARY, 0);
+    lv_obj_set_style_line_color(paw_launcher_cursor_line, UI_COLOR_ACCENT, 0);
 }
 
 static void factory_paw_launcher_draw_cursor(void)
 {
+    if (!paw_launcher_gesture.contact ||
+            (uint32_t)(lv_tick_get() - paw_launcher_contact_start) < PAW_CURSOR_DELAY_MS) return;
     if (!paw_launcher_cursor) {
+        static const lv_point_precise_t points[] = {
+            {2, 2}, {2, 15}, {5, 12}, {8, 18}, {11, 16}, {8, 10}, {13, 10}, {2, 2}
+        };
         paw_launcher_cursor = lv_obj_create(lv_layer_top());
         lv_obj_remove_style_all(paw_launcher_cursor);
-        lv_obj_set_size(paw_launcher_cursor, 9, 9);
-        lv_obj_set_style_radius(paw_launcher_cursor, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_opa(paw_launcher_cursor, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_width(paw_launcher_cursor, 1, 0);
+        lv_obj_set_size(paw_launcher_cursor, 17, 22);
         lv_obj_remove_flag(paw_launcher_cursor,
                            (lv_obj_flag_t)(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
+        paw_launcher_cursor_outline = lv_line_create(paw_launcher_cursor);
+        paw_launcher_cursor_line = lv_line_create(paw_launcher_cursor);
+        lv_line_set_points(paw_launcher_cursor_outline, points, 8);
+        lv_line_set_points(paw_launcher_cursor_line, points, 8);
+        lv_obj_set_style_line_width(paw_launcher_cursor_outline, 4, 0);
+        lv_obj_set_style_line_width(paw_launcher_cursor_line, 2, 0);
     }
     factory_paw_launcher_cursor_style();
-    lv_obj_set_pos(paw_launcher_cursor, paw_launcher_gesture.x - 4, paw_launcher_gesture.y - 4);
+    const int32_t width = lv_display_get_horizontal_resolution(NULL);
+    const int32_t height = lv_display_get_vertical_resolution(NULL);
+    lv_obj_set_pos(paw_launcher_cursor,
+                   PawLauncherGesture::clamp(paw_launcher_gesture.x - 2, 0, width - 17),
+                   PawLauncherGesture::clamp(paw_launcher_gesture.y - 2, 0, height - 22));
     lv_obj_remove_flag(paw_launcher_cursor, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(paw_launcher_cursor);
 }
@@ -923,6 +939,7 @@ static void factory_paw_launcher_contact_cb(bool contact)
         paw_launcher_gesture.begin(
             PawLauncherGesture::clamp((icon.x1 + icon.x2) / 2, bounds.x1, bounds.x2),
             PawLauncherGesture::clamp((icon.y1 + icon.y2) / 2, bounds.y1, bounds.y2));
+        paw_launcher_contact_start = lv_tick_get();
         LILYGO_LOG_D("[Factory][PAW] t=%lu begin focus=%ld cursor=%ld,%ld", (unsigned long)millis(), (long)index,
                      (long)paw_launcher_gesture.x, (long)paw_launcher_gesture.y);
         factory_paw_launcher_draw_cursor();
@@ -990,6 +1007,7 @@ static void factory_paw_launcher_poll(lv_timer_t *)
         factory_paw_launcher_enable_if_menu();
     } else {
         factory_paw_launcher_contact_cb(hw_pointer_contact());
+        factory_paw_launcher_draw_cursor();
     }
 }
 #endif
