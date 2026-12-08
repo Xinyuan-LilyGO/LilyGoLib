@@ -2609,6 +2609,13 @@ void setupGui()
 
 #endif
 
+#if FACTORY_HAS_PAW_A350
+    if (hw_pointer_available()) {
+        extern app_t ui_paw_snake_main;
+        register_app("PAW Snake", &img_game, &ui_paw_snake_main);
+    }
+#endif
+
 #if defined(ARDUINO)
 #if !defined(EXCLUDE_NFC) && defined(USING_ST25R3916)
 #if !defined(EXCLUDE_NFC_MFC)
