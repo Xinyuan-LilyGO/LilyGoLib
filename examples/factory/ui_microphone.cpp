@@ -35,7 +35,7 @@ static uint32_t applied_accent = UINT32_MAX;
 static uint32_t applied_card_bg = UINT32_MAX;
 static uint32_t applied_track = UINT32_MAX;
 
-#if defined(T_DECK_V2_REV07) && defined(USING_AUDIO_CODEC)
+#if defined(ARDUINO_T_DECK_V2) && defined(USING_AUDIO_CODEC)
 #define UI_MIC_HAS_INPUT_SOURCE_SETTING 1
 #else
 #define UI_MIC_HAS_INPUT_SOURCE_SETTING 0

@@ -10,6 +10,9 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
+#if FACTORY_HAS_PAW_A350
+#include "ui_paw_launcher_input.h"
+#endif
 #include "factory_version.h"
 #if defined(ARDUINO)
 #include "esp_arduino_version.h"
@@ -123,8 +126,109 @@ static uint32_t grid_pages = 1;
 static uint32_t grid_current_page = 0;
 static lv_obj_t **grid_page_containers = NULL;
 static lv_obj_t **grid_tiles = NULL;
+#if FACTORY_HAS_PAW_A350
+static lv_obj_t **grid_buttons = NULL;
+#endif
 static lv_obj_t *page_indicator_cont = NULL;
 static bool grid_compact_240 = false;
+
+#if FACTORY_HAS_PAW_A350
+static bool paw_launcher_adapter_active = false;
+static bool factory_launcher_visible = false;
+static PawLauncherGesture paw_launcher_gesture;
+static lv_obj_t *paw_launcher_cursor = NULL;
+static bool paw_launcher_wait_release = false;
+static bool paw_launcher_setting_up_app = false;
+static bool paw_launcher_focusing = false;
+static void factory_paw_launcher_disable(void);
+static void factory_paw_launcher_enable_if_menu(void);
+static void factory_paw_launcher_poll(lv_timer_t *);
+#endif
+
+#if defined(ARDUINO) && defined(ARDUINO_T_DECK_V2)
+static lv_indev_t *factory_boot_indev = NULL;
+static bool factory_boot_confirm_pending = false;
+static bool factory_boot_confirm_release = false;
+static uint32_t factory_boot_confirm_key = LV_KEY_ENTER;
+static bool factory_boot_unlock_consumed = false;
+
+static void factory_boot_confirm_read(lv_indev_t *, lv_indev_data_t *data)
+{
+    data->enc_diff = 0;
+    data->timestamp = 0;
+    data->continue_reading = false;
+    data->key = factory_boot_confirm_key;
+    if (factory_boot_confirm_release) {
+        factory_boot_confirm_release = false;
+        data->state = LV_INDEV_STATE_RELEASED;
+    } else if (factory_boot_confirm_pending) {
+        factory_boot_confirm_pending = false;
+        factory_boot_confirm_release = true;
+        data->state = LV_INDEV_STATE_PRESSED;
+        data->continue_reading = true;
+    } else {
+        data->state = LV_INDEV_STATE_RELEASED;
+    }
+}
+
+static void factory_input_emit_key(uint32_t key)
+{
+    if (!factory_boot_indev) return;
+    lv_group_t *group = lv_group_get_default();
+    if (!group || !lv_group_get_focused(group) || factory_boot_confirm_pending ||
+            factory_boot_confirm_release) return;
+    lv_indev_set_group(factory_boot_indev, group);
+    factory_boot_confirm_key = key;
+    factory_boot_confirm_pending = true;
+}
+
+static void factory_boot_button_confirm_event(const DeviceEvent &event, void *)
+{
+    const ButtonEventParam_t *button = instance.getButtonEventParam(event);
+    if (!button || button->id != BUTTON_CENTER) return;
+    if (factory_boot_unlock_consumed) {
+        if (button->event == BUTTON_EVENT_CLICK || button->event == BUTTON_EVENT_LONG_PRESSED ||
+                button->event == BUTTON_EVENT_DOUBLE_CLICK) factory_boot_unlock_consumed = false;
+        return;
+    }
+    if (button->event != BUTTON_EVENT_CLICK || !factory_boot_indev ||
+            (clock_page && !lv_obj_has_flag(clock_page, LV_OBJ_FLAG_HIDDEN))) return;
+
+    lv_group_t *group = lv_group_get_default();
+    if (!group || !lv_group_get_focused(group)) return;
+    LILYGO_LOG_D("[Factory][Input] BOOT confirm focused=%p", (void *)lv_group_get_focused(group));
+    factory_input_emit_key(LV_KEY_ENTER);
+}
+
+static void factory_trackball_navigation_event(const DeviceEvent &event, void *)
+{
+    const TrackballXY_t *motion = instance.getTrackballXY(event);
+    if (!motion || motion->status != MotionStatus::MOTION_DETECTED) return;
+#if FACTORY_HAS_PAW_A350
+    if (paw_launcher_adapter_active) return;
+#endif
+    if (!factory_boot_indev) return;
+
+    const int32_t delta_x = motion->delta_x;
+    static int32_t accumulated_x = 0;
+    if (!hw_pointer_contact() || (clock_page && !lv_obj_has_flag(clock_page, LV_OBJ_FLAG_HIDDEN))) {
+        accumulated_x = 0;
+        return;
+    }
+    if (delta_x == 0) return;
+    if ((accumulated_x < 0) != (delta_x < 0)) accumulated_x = 0;
+    accumulated_x += delta_x;
+    if (accumulated_x > -8 && accumulated_x < 8) return;
+
+    lv_group_t *group = lv_group_get_default();
+    if (!group || !lv_group_get_focused(group)) return;
+    const bool editing = lv_group_get_editing(group);
+    const uint32_t key = accumulated_x > 0 ? LV_KEY_RIGHT : LV_KEY_LEFT;
+    accumulated_x = 0;
+    factory_input_emit_key(key);
+    LILYGO_LOG_D("[Factory][Input] PAW horizontal key=%lu editing=%u", (unsigned long)key, editing);
+}
+#endif
 
 /* ── Clock ── */
 typedef struct {
@@ -185,6 +289,9 @@ static void close_touch_guide(bool dismiss_permanently)
     set_low_power_mode_flag(true);
     lv_display_trigger_activity(NULL);
     hw_feedback();
+#if FACTORY_HAS_PAW_A350
+    factory_paw_launcher_enable_if_menu();
+#endif
 }
 
 static void touch_guide_button_cb(lv_event_t *e)
@@ -224,6 +331,10 @@ static lv_obj_t *create_touch_guide_button(lv_obj_t *parent, const char *text,
 static void show_touch_guide(void)
 {
     if (touch_guide_overlay || hw_get_touch_guide_dismissed()) return;
+
+#if FACTORY_HAS_PAW_A350
+    factory_paw_launcher_disable();
+#endif
 
     int32_t width = lv_display_get_horizontal_resolution(NULL);
     int32_t height = lv_display_get_vertical_resolution(NULL);
@@ -537,14 +648,373 @@ bool get_enter_low_power_flag()
     return rlst;
 }
 
+#if FACTORY_HAS_PAW_A350
+static void factory_paw_launcher_clear_motion(void)
+{
+    LILYGO_LOG_ONLY(if (paw_launcher_gesture.contact) {
+        LILYGO_LOG_D("[Factory][PAW] t=%lu cancel xy=%ld,%ld net=%ld,%ld travel=%ld hover=%u",
+                     (unsigned long)millis(), (long)paw_launcher_gesture.x, (long)paw_launcher_gesture.y,
+                     (long)paw_launcher_gesture.dx, (long)paw_launcher_gesture.dy,
+                     (long)paw_launcher_gesture.travel, paw_launcher_gesture.hovered);
+    });
+    paw_launcher_gesture.reset();
+    if (paw_launcher_cursor) lv_obj_add_flag(paw_launcher_cursor, LV_OBJ_FLAG_HIDDEN);
+}
+
+static bool factory_paw_launcher_allowed(void)
+{
+    uint32_t denied = 0;
+    if (!factory_launcher_visible) denied |= 1;
+    if (paw_launcher_setting_up_app) denied |= 2;
+    if (!main_screen || !menu_panel) denied |= 4;
+    if (lv_group_get_default() != menu_g) denied |= 8;
+    if (main_screen && lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN)) denied |= 16;
+    const lv_obj_t *active_tile = main_screen ? lv_tileview_get_tile_active(main_screen) : NULL;
+    if (main_screen && (active_tile != menu_panel ||
+            (menu_panel && (lv_obj_get_scroll_x(main_screen) != lv_obj_get_x(menu_panel) ||
+                            lv_obj_get_scroll_y(main_screen) != lv_obj_get_y(menu_panel))))) denied |= 32;
+    if (clock_page && !lv_obj_has_flag(clock_page, LV_OBJ_FLAG_HIDDEN)) denied |= 64;
+#if FACTORY_HAS_TOUCH_INPUT
+    if (touch_guide_overlay) denied |= 128;
+#endif
+    if (power_menu_overlay) denied |= 256;
+    if (!hw_get_paw_launcher_enabled()) denied |= 512;
+    if (!hw_pointer_available()) denied |= 1024;
+    LILYGO_LOG_ONLY(static uint32_t previous = UINT32_MAX;
+        static const lv_obj_t *previous_tile = NULL;
+        if (previous != denied || previous_tile != active_tile) {
+            previous = denied;
+            previous_tile = active_tile;
+            LILYGO_LOG_D("[Factory][PAW] t=%lu denied=0x%lx active=%u tile=%p menu=%p same=%u parent_ok=%u scroll=%ld,%ld menu_xy=%ld,%ld",
+                         (unsigned long)millis(), (unsigned long)denied, paw_launcher_adapter_active,
+                         (const void *)active_tile, (void *)menu_panel, active_tile == menu_panel,
+                         menu_panel && lv_obj_get_parent(menu_panel) == main_screen,
+                         main_screen ? (long)lv_obj_get_scroll_x(main_screen) : 0,
+                         main_screen ? (long)lv_obj_get_scroll_y(main_screen) : 0,
+                         menu_panel ? (long)lv_obj_get_x(menu_panel) : 0, menu_panel ? (long)lv_obj_get_y(menu_panel) : 0);
+        });
+    return denied == 0;
+}
+
+static bool factory_paw_launcher_bounds(lv_area_t &area)
+{
+    if (!grid_tiles || !grid_tiles[grid_current_page]) return false;
+    lv_obj_t *viewport = lv_obj_get_parent(grid_tiles[grid_current_page]);
+    lv_obj_update_layout(viewport);
+    lv_obj_get_coords(viewport, &area);
+    const int32_t w = lv_display_get_horizontal_resolution(NULL);
+    const int32_t h = lv_display_get_vertical_resolution(NULL);
+    area.x1 = PawLauncherGesture::clamp(area.x1 + 5, 5, w - 6);
+    area.x2 = PawLauncherGesture::clamp(area.x2 - 5, area.x1, w - 6);
+    area.y1 = PawLauncherGesture::clamp(area.y1 + 5, 5, h - 6);
+    area.y2 = PawLauncherGesture::clamp(area.y2 - 5, area.y1, h - 6);
+    return true;
+}
+
+static void factory_paw_launcher_cursor_style(void)
+{
+    if (!paw_launcher_cursor) return;
+    lv_obj_set_style_bg_color(paw_launcher_cursor, UI_COLOR_ACCENT, 0);
+    lv_obj_set_style_border_color(paw_launcher_cursor, UI_COLOR_TEXT_PRIMARY, 0);
+}
+
+static void factory_paw_launcher_draw_cursor(void)
+{
+    if (!paw_launcher_cursor) {
+        paw_launcher_cursor = lv_obj_create(lv_layer_top());
+        lv_obj_remove_style_all(paw_launcher_cursor);
+        lv_obj_set_size(paw_launcher_cursor, 9, 9);
+        lv_obj_set_style_radius(paw_launcher_cursor, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(paw_launcher_cursor, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(paw_launcher_cursor, 1, 0);
+        lv_obj_remove_flag(paw_launcher_cursor,
+                           (lv_obj_flag_t)(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
+    }
+    factory_paw_launcher_cursor_style();
+    lv_obj_set_pos(paw_launcher_cursor, paw_launcher_gesture.x - 4, paw_launcher_gesture.y - 4);
+    lv_obj_remove_flag(paw_launcher_cursor, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(paw_launcher_cursor);
+}
+
+static int32_t factory_paw_launcher_focused_index(void)
+{
+    if (!menu_g || !grid_buttons) return -1;
+    lv_obj_t *focused = lv_group_get_focused(menu_g);
+    if (!focused) return -1;
+    const uint32_t page_start = grid_current_page * grid_cols * grid_rows;
+    const uint32_t page_end = page_start + grid_cols * grid_rows < app_count ?
+                               page_start + grid_cols * grid_rows : app_count;
+    for (uint32_t i = page_start; i < page_end; ++i) {
+        if (grid_buttons[i] == focused) return (int32_t)i;
+    }
+    return -1;
+}
+
+static bool factory_paw_launcher_move_one(int8_t step_x, int8_t step_y)
+{
+    const int32_t focused_index = factory_paw_launcher_focused_index();
+    if (focused_index < 0 || grid_cols == 0 || grid_rows == 0) return false;
+
+    const uint32_t page_start = grid_current_page * grid_cols * grid_rows;
+    const uint32_t page_end = page_start + grid_cols * grid_rows < app_count ?
+                               page_start + grid_cols * grid_rows : app_count;
+    const uint32_t page_offset = (uint32_t)focused_index - page_start;
+    int32_t row = (int32_t)(page_offset / grid_cols) + step_y;
+    int32_t col = (int32_t)(page_offset % grid_cols) + step_x;
+    if (row < 0 || col < 0 || row >= (int32_t)grid_rows || col >= (int32_t)grid_cols) {
+        LILYGO_LOG_D("[Factory][PAW] t=%lu swipe=page-edge index=%ld step=%d,%d", (unsigned long)millis(),
+                     (long)focused_index, step_x, step_y);
+        return false;
+    }
+    const uint32_t target = page_start + (uint32_t)row * grid_cols + (uint32_t)col;
+    if (target >= page_end || !grid_buttons[target]) return false;
+    if (lv_obj_has_state(grid_buttons[target], LV_STATE_DISABLED) ||
+            lv_obj_has_flag(grid_buttons[target], LV_OBJ_FLAG_HIDDEN)) return false;
+    LILYGO_LOG_D("[Factory][PAW] t=%lu swipe-focus=%ld->%lu", (unsigned long)millis(),
+                 (long)focused_index, (unsigned long)target);
+    paw_launcher_focusing = true;
+    lv_group_focus_obj(grid_buttons[target]);
+    paw_launcher_focusing = false;
+    return true;
+}
+
+static bool factory_paw_launcher_button_available(uint32_t index)
+{
+    if (!grid_buttons || index >= app_count || !grid_buttons[index]) return false;
+    return !lv_obj_has_state(grid_buttons[index], LV_STATE_DISABLED) &&
+           !lv_obj_has_flag(grid_buttons[index], LV_OBJ_FLAG_HIDDEN);
+}
+
+static bool factory_paw_launcher_at_horizontal_edge(int32_t focused_index, int8_t direction)
+{
+    if (focused_index < 0 || !grid_cols || !grid_rows || !direction) return false;
+
+    const uint32_t page_start = grid_current_page * grid_cols * grid_rows;
+    const uint32_t page_end = page_start + grid_cols * grid_rows < app_count ?
+                               page_start + grid_cols * grid_rows : app_count;
+    if ((uint32_t)focused_index < page_start || (uint32_t)focused_index >= page_end) return false;
+
+    const uint32_t page_offset = (uint32_t)focused_index - page_start;
+    const int32_t col = (int32_t)(page_offset % grid_cols);
+    const int32_t row = (int32_t)(page_offset / grid_cols);
+    const int32_t target_col = col + direction;
+    if (target_col >= 0 && target_col < (int32_t)grid_cols) {
+        const uint32_t target = page_start + (uint32_t)row * grid_cols + (uint32_t)target_col;
+        if (target < page_end && factory_paw_launcher_button_available(target)) return false;
+    }
+
+    return direction > 0 ? grid_current_page + 1 < grid_pages : grid_current_page > 0;
+}
+
+static bool factory_paw_launcher_switch_page(int8_t direction)
+{
+    if (!grid_tiles || !direction || grid_pages < 2) return false;
+    const int32_t next_page = (int32_t)grid_current_page + direction;
+    if (next_page < 0 || next_page >= (int32_t)grid_pages || !grid_tiles[next_page]) return false;
+
+    lv_obj_t *tileview = lv_obj_get_parent(grid_tiles[grid_current_page]);
+    if (!tileview) return false;
+
+    LILYGO_LOG_D("[Factory][PAW] t=%lu swipe=page %lu->%ld direction=%d", (unsigned long)millis(),
+                 (unsigned long)grid_current_page, (long)next_page, direction);
+    factory_paw_launcher_clear_motion();
+    paw_launcher_wait_release = hw_pointer_contact();
+
+    if (lv_obj_check_type(tileview, &lv_tileview_class)) {
+        lv_tileview_set_tile(tileview, grid_tiles[next_page], LV_ANIM_ON);
+        return true;
+    }
+
+    /* Keep host-side launcher tests deterministic when their fixture uses plain containers. */
+    for (uint32_t i = 0; i < grid_pages; ++i) {
+        if (grid_tiles[i]) lv_obj_add_flag(grid_tiles[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_remove_flag(grid_tiles[next_page], LV_OBJ_FLAG_HIDDEN);
+    grid_current_page = (uint32_t)next_page;
+    update_page_indicator();
+    const uint32_t first_index = grid_current_page * grid_cols * grid_rows;
+    if (grid_buttons && first_index < app_count && factory_paw_launcher_button_available(first_index)) {
+        lv_group_focus_obj(grid_buttons[first_index]);
+    }
+    return true;
+}
+
+static void factory_paw_launcher_trackball_cb(int8_t delta_x, int8_t delta_y)
+{
+    if (!paw_launcher_adapter_active || !factory_paw_launcher_allowed()) {
+        factory_paw_launcher_disable();
+        return;
+    }
+    if (paw_launcher_wait_release || !hw_pointer_contact() || !paw_launcher_gesture.contact) {
+        LILYGO_LOG_D("[Factory][PAW] t=%lu drop=%d,%d wait=%u contact=%u gesture=%u", (unsigned long)millis(),
+                     delta_x, delta_y, paw_launcher_wait_release, hw_pointer_contact(), paw_launcher_gesture.contact);
+        return;
+    }
+    lv_area_t bounds;
+    if (!factory_paw_launcher_bounds(bounds)) return;
+    int32_t dx = delta_x, dy = delta_y;
+    switch (lv_display_get_rotation(NULL)) {
+    case LV_DISPLAY_ROTATION_90:  dx = -delta_y; dy = delta_x; break;
+    case LV_DISPLAY_ROTATION_180: dx = -delta_x; dy = -delta_y; break;
+    case LV_DISPLAY_ROTATION_270: dx = delta_y; dy = -delta_x; break;
+    default: break;
+    }
+    const int32_t old_x = paw_launcher_gesture.x, old_y = paw_launcher_gesture.y;
+    const int32_t focus_before = factory_paw_launcher_focused_index();
+    const int32_t next_x = old_x + dx;
+    const bool horizontal = dx != 0 && (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy);
+    const int8_t page_direction = dx > 0 ? 1 : -1;
+    if (horizontal &&
+            ((dx > 0 && next_x >= bounds.x2) || (dx < 0 && next_x <= bounds.x1)) &&
+            factory_paw_launcher_at_horizontal_edge(focus_before, page_direction) &&
+            factory_paw_launcher_switch_page(page_direction)) {
+        return;
+    }
+    paw_launcher_gesture.motion(dx, dy, bounds.x1, bounds.y1, bounds.x2, bounds.y2);
+    /* Walk the path so a sample that crosses an icon still focuses it. */
+    const int32_t mx = paw_launcher_gesture.x - old_x, my = paw_launcher_gesture.y - old_y;
+    const int32_t ax = mx < 0 ? -mx : mx, ay = my < 0 ? -my : my;
+    const int32_t steps = ax > ay ? ax : ay;
+    for (int32_t s = 1; s <= steps; ++s) {
+        const int32_t x = old_x + mx * s / steps, y = old_y + my * s / steps;
+        const uint32_t first = grid_current_page * grid_cols * grid_rows;
+        for (uint32_t i = first; i < app_count && i < first + grid_cols * grid_rows; ++i) {
+            lv_obj_t *button = grid_buttons ? grid_buttons[i] : NULL;
+            if (!button || lv_obj_has_state(button, LV_STATE_DISABLED) ||
+                    lv_obj_has_flag(button, LV_OBJ_FLAG_HIDDEN)) continue;
+            lv_area_t icon;
+            lv_obj_get_coords(button, &icon);
+            if (x >= icon.x1 && x <= icon.x2 && y >= icon.y1 && y <= icon.y2 &&
+                    lv_group_get_focused(menu_g) != button) {
+                LILYGO_LOG_D("[Factory][PAW] t=%lu hover-focus=%ld->%lu", (unsigned long)millis(),
+                             (long)factory_paw_launcher_focused_index(), (unsigned long)i);
+                paw_launcher_gesture.focus_changed();
+                paw_launcher_focusing = true;
+                lv_group_focus_obj(button);
+                paw_launcher_focusing = false;
+            }
+        }
+    }
+    LILYGO_LOG_D("[Factory][PAW] t=%lu apply=%d,%d rotated=%ld,%ld cursor=%ld,%ld->%ld,%ld focus=%ld hover=%u clamped=%u",
+                 (unsigned long)millis(), delta_x, delta_y, (long)dx, (long)dy, (long)old_x, (long)old_y,
+                 (long)paw_launcher_gesture.x, (long)paw_launcher_gesture.y,
+                 (long)factory_paw_launcher_focused_index(), paw_launcher_gesture.hovered,
+                 mx != dx || my != dy);
+    factory_paw_launcher_draw_cursor();
+    lv_display_trigger_activity(NULL);
+}
+
+static void factory_paw_launcher_contact_cb(bool contact)
+{
+    if (!paw_launcher_adapter_active || !factory_paw_launcher_allowed()) {
+        factory_paw_launcher_disable();
+        return;
+    }
+    if (paw_launcher_wait_release) {
+        if (!contact) paw_launcher_wait_release = false;
+        return;
+    }
+    if (contact && !paw_launcher_gesture.contact) {
+        lv_area_t bounds;
+        if (!factory_paw_launcher_bounds(bounds)) return;
+        const int32_t index = factory_paw_launcher_focused_index();
+        lv_area_t icon = bounds;
+        if (index >= 0) lv_obj_get_coords(grid_buttons[index], &icon);
+        paw_launcher_gesture.begin(
+            PawLauncherGesture::clamp((icon.x1 + icon.x2) / 2, bounds.x1, bounds.x2),
+            PawLauncherGesture::clamp((icon.y1 + icon.y2) / 2, bounds.y1, bounds.y2));
+        LILYGO_LOG_D("[Factory][PAW] t=%lu begin focus=%ld cursor=%ld,%ld", (unsigned long)millis(), (long)index,
+                     (long)paw_launcher_gesture.x, (long)paw_launcher_gesture.y);
+        factory_paw_launcher_draw_cursor();
+        lv_display_trigger_activity(NULL);
+    } else if (!contact && paw_launcher_gesture.contact) {
+        lv_area_t bounds;
+        int8_t sx = 0, sy = 0;
+        const int32_t cell_w = factory_paw_launcher_bounds(bounds) && grid_cols && grid_rows ?
+                               (bounds.x2 - bounds.x1) / (int32_t)grid_cols : 0;
+        const int32_t cell_h = cell_w ? (bounds.y2 - bounds.y1) / (int32_t)grid_rows : 0;
+        const int32_t limit = cell_w > cell_h ? cell_w : cell_h;
+        LILYGO_LOG_D("[Factory][PAW] t=%lu release net=%ld,%ld travel=%ld limit=%ld hover=%u", (unsigned long)millis(),
+                     (long)paw_launcher_gesture.dx, (long)paw_launcher_gesture.dy,
+                     (long)paw_launcher_gesture.travel, (long)limit, paw_launcher_gesture.hovered);
+        paw_launcher_gesture.release(limit, sx, sy);
+        LILYGO_LOG_D("[Factory][PAW] t=%lu release-step=%d,%d", (unsigned long)millis(), sx, sy);
+        if (sx || sy) factory_paw_launcher_move_one(sx, sy);
+        factory_paw_launcher_clear_motion();
+    }
+}
+
+static void factory_paw_launcher_disable(void)
+{
+    const bool was_active = paw_launcher_adapter_active;
+    paw_launcher_adapter_active = false;
+    factory_paw_launcher_clear_motion();
+    paw_launcher_wait_release = false;
+    if (was_active) {
+        LILYGO_LOG_D("[Factory][PAW] t=%lu disable", (unsigned long)millis());
+        hw_clear_trackball_callback(factory_paw_launcher_trackball_cb);
+        hw_set_pointer_contact_callback(NULL);
+    }
+}
+
+static void factory_paw_launcher_enable_if_menu(void)
+{
+    factory_paw_launcher_disable();
+    if (!factory_paw_launcher_allowed()) return;
+    paw_launcher_adapter_active = true;
+    LILYGO_LOG_D("[Factory][PAW] t=%lu enable contact=%u", (unsigned long)millis(), hw_pointer_contact());
+    hw_set_pointer_contact_callback(factory_paw_launcher_contact_cb);
+    hw_set_trackball_callback(factory_paw_launcher_trackball_cb, "launcher");
+    factory_paw_launcher_contact_cb(hw_pointer_contact());
+}
+
+static void factory_paw_launcher_poll(lv_timer_t *)
+{
+    static int32_t previous_width = 0, previous_height = 0;
+    static lv_display_rotation_t previous_rotation = LV_DISPLAY_ROTATION_0;
+    const int32_t width = lv_display_get_horizontal_resolution(NULL);
+    const int32_t height = lv_display_get_vertical_resolution(NULL);
+    const lv_display_rotation_t rotation = lv_display_get_rotation(NULL);
+    if (width != previous_width || height != previous_height || rotation != previous_rotation) {
+        previous_width = width;
+        previous_height = height;
+        previous_rotation = rotation;
+        if (paw_launcher_gesture.contact) {
+            factory_paw_launcher_clear_motion();
+            paw_launcher_wait_release = hw_pointer_contact();
+        }
+    }
+    if (!factory_paw_launcher_allowed()) {
+        factory_paw_launcher_disable();
+    } else if (!paw_launcher_adapter_active) {
+        factory_paw_launcher_enable_if_menu();
+    } else {
+        factory_paw_launcher_contact_cb(hw_pointer_contact());
+    }
+}
+#endif
+
+void ui_factory_paw_launcher_refresh(void)
+{
+#if FACTORY_HAS_PAW_A350
+    factory_paw_launcher_enable_if_menu();
+#endif
+}
+
 void menu_show()
 {
+#if FACTORY_HAS_PAW_A350
+    factory_launcher_visible = true;
+#endif
     set_default_group(menu_g);
     // lv_obj_t *menu_tile = lv_obj_get_child(main_screen, 0);
     // if (menu_tile) {
     //     lv_tileview_set_tile(main_screen, menu_tile, LV_ANIM_ON);
     // }
     lv_tileview_set_tile_by_index(main_screen, 0, 0, LV_ANIM_ON);
+#if FACTORY_HAS_PAW_A350
+    factory_paw_launcher_enable_if_menu();
+#endif
     lv_timer_resume(disp_timer);
     if (status_bar_timer) lv_timer_resume(status_bar_timer);
     lv_disp_trig_activity(NULL);
@@ -553,6 +1023,10 @@ void menu_show()
 
 void menu_hidden()
 {
+#if FACTORY_HAS_PAW_A350
+    factory_launcher_visible = false;
+    factory_paw_launcher_disable();
+#endif
     // lv_obj_t *app_tile = lv_obj_get_child(main_screen, 1);
     // if (app_tile) {
     //     /* App pages build their detail widgets asynchronously; show the page immediately. */
@@ -610,6 +1084,9 @@ void update_page_indicator(void)
 
 void ui_refresh_app_grid_theme(void)
 {
+#if FACTORY_HAS_PAW_A350
+    factory_paw_launcher_cursor_style();
+#endif
     if (!grid_page_containers) return;
 
     for (uint32_t page = 0; page < grid_pages; ++page) {
@@ -624,6 +1101,9 @@ void ui_refresh_app_grid_theme(void)
                 lv_obj_t *button = lv_obj_get_child(cell, 0);
                 if (button && lv_obj_check_type(button, &lv_button_class)) {
                     lv_obj_add_style(button, &ui_styles.app_btn, LV_PART_MAIN);
+#if FACTORY_HAS_PAW_A350
+                    ui_add_accent_focus_style(button);
+#endif
                     for (uint32_t image_index = 0;
                             image_index < lv_obj_get_child_count(button); ++image_index) {
                         lv_obj_t *image = lv_obj_get_child(button, image_index);
@@ -661,6 +1141,14 @@ static void grid_icon_visual_state_cb(lv_event_t *e)
     }
 
     const lv_event_code_t code = lv_event_get_code(e);
+#if FACTORY_HAS_PAW_A350
+    if (!paw_launcher_focusing && paw_launcher_gesture.contact &&
+            (code == LV_EVENT_KEY || code == LV_EVENT_PRESSED || code == LV_EVENT_FOCUSED)) {
+        LILYGO_LOG_D("[Factory][PAW] t=%lu external-input=%u", (unsigned long)millis(), (unsigned)code);
+        factory_paw_launcher_clear_motion();
+        paw_launcher_wait_release = hw_pointer_contact();
+    }
+#endif
     if (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING) {
         if (image && ui_active_light_theme) {
             lv_obj_set_style_image_recolor(image, lv_color_white(), LV_PART_MAIN);
@@ -685,6 +1173,10 @@ static void grid_icon_click_cb(lv_event_t *e)
     app_t *func_cb = (app_t *)lv_event_get_user_data(e);
     if (lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN)) return;
 
+#if FACTORY_HAS_PAW_A350
+    paw_launcher_setting_up_app = true;
+    factory_paw_launcher_disable();
+#endif
     set_default_group(app_g);
     hw_feedback();
     if (func_cb && func_cb->setup_func_cb) {
@@ -692,6 +1184,9 @@ static void grid_icon_click_cb(lv_event_t *e)
         (*func_cb->setup_func_cb)(parent);
     }
     menu_hidden();
+#if FACTORY_HAS_PAW_A350
+    paw_launcher_setting_up_app = false;
+#endif
 }
 
 static void grid_icon_focus_cb(lv_event_t *e)
@@ -737,7 +1232,7 @@ static const char *grid_short_app_name(const char *name)
 
 /* ── Create a single grid icon with name below ── */
 static lv_obj_t *create_grid_icon(lv_obj_t *parent, const char *name, const lv_img_dsc_t *img, app_t *app_fun,
-                                  lv_coord_t icon_size, lv_coord_t cell_width)
+                                  lv_coord_t icon_size, lv_coord_t cell_width, uint32_t app_index)
 {
     const lv_coord_t label_h = 14;
     const lv_coord_t total_h = icon_size + label_h + 2;
@@ -755,6 +1250,9 @@ static lv_obj_t *create_grid_icon(lv_obj_t *parent, const char *name, const lv_i
 
     /* Icon button — fixed at top */
     lv_obj_t *btn = lv_btn_create(cont);
+#if FACTORY_HAS_PAW_A350
+    ui_add_accent_focus_style(btn);
+#endif
     lv_obj_add_style(btn, &ui_styles.app_btn, LV_PART_MAIN);
     lv_obj_set_size(btn, icon_size, icon_size);
     lv_obj_set_style_radius(btn, 16, 0);
@@ -794,14 +1292,31 @@ static lv_obj_t *create_grid_icon(lv_obj_t *parent, const char *name, const lv_i
     lv_obj_add_event_cb(btn, grid_icon_click_cb, LV_EVENT_CLICKED, app_fun);
     lv_obj_add_event_cb(btn, grid_icon_focus_cb, LV_EVENT_FOCUSED, (void *)name);
 
+#if FACTORY_HAS_PAW_A350
+    if (menu_g) {
+        lv_group_add_obj(menu_g, btn);
+        lv_group_set_wrap(menu_g, false);
+    }
+    if (grid_buttons && app_index < app_count) {
+        grid_buttons[app_index] = btn;
+    }
+#else
+    (void)app_index;
+#endif
+
     return cont;
 }
 
 /* ── Build grid pages ── */
 static void build_grid_menu(lv_obj_t *parent)
 {
+#if FACTORY_HAS_PAW_A350
+    uint32_t phy_hor = lv_display_get_horizontal_resolution(NULL);
+    uint32_t phy_ver = lv_display_get_vertical_resolution(NULL);
+#else
     uint32_t phy_hor = lv_display_get_physical_horizontal_resolution(NULL);
     uint32_t phy_ver = lv_display_get_physical_vertical_resolution(NULL);
+#endif
     grid_compact_240 = grid_is_240_square(phy_hor, phy_ver);
 
     /* Compute grid dimensions based on screen size */
@@ -868,6 +1383,12 @@ static void build_grid_menu(lv_obj_t *parent)
 
     grid_page_containers = (lv_obj_t **)lv_malloc(grid_pages * sizeof(lv_obj_t *));
     grid_tiles = (lv_obj_t **)lv_malloc(grid_pages * sizeof(lv_obj_t *));
+#if FACTORY_HAS_PAW_A350
+    grid_buttons = (lv_obj_t **)lv_malloc(app_count * sizeof(lv_obj_t *));
+    if (grid_buttons) {
+        memset(grid_buttons, 0, app_count * sizeof(lv_obj_t *));
+    }
+#endif
 
     for (uint32_t p = 0; p < grid_pages; p++) {
 #if (defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2) || \
@@ -915,7 +1436,7 @@ static void build_grid_menu(lv_obj_t *parent)
                 uint32_t idx = row_start + col;
                 if (idx < end) {
                     create_grid_icon(row_obj, app_registry[idx].name, app_registry[idx].icon,
-                                     app_registry[idx].app_func, icon_size, icon_w);
+                                     app_registry[idx].app_func, icon_size, icon_w, idx);
                 } else {
                     /* Invisible placeholder to keep grid aligned */
                     lv_obj_t *spacer = lv_obj_create(row_obj);
@@ -972,18 +1493,32 @@ static void build_grid_menu(lv_obj_t *parent)
             }
         }
         if (idx != grid_current_page) {
+#if FACTORY_HAS_PAW_A350
+            factory_paw_launcher_clear_motion();
+            paw_launcher_wait_release = hw_pointer_contact();
+#endif
             grid_current_page = idx;
             update_page_indicator();
+#if FACTORY_HAS_PAW_A350
+            const uint32_t first_index = grid_current_page * grid_cols * grid_rows;
+            if (grid_buttons && first_index < app_count && grid_buttons[first_index]) {
+                lv_group_focus_obj(grid_buttons[first_index]);
+            }
+#endif
         }
     }, LV_EVENT_VALUE_CHANGED, NULL);
 
     /* Focus the first icon */
     if (app_count > 0) {
+#if FACTORY_HAS_PAW_A350
+        if (grid_buttons && grid_buttons[0]) lv_group_focus_obj(grid_buttons[0]);
+#else
         lv_obj_t *first_grid = grid_page_containers[0];
         if (lv_obj_get_child_count(first_grid) > 0) {
             lv_obj_t *first_btn = lv_obj_get_child(first_grid, 0);
             lv_group_focus_obj(first_btn);
         }
+#endif
     }
 }
 
@@ -1575,6 +2110,14 @@ static uint32_t clock_display_off_tick = 0;
 /* ── Sleep/wake poll timer ── */
 static void ui_poll_timer_callback(lv_timer_t *t)
 {
+#if FACTORY_HAS_PAW_A350
+    if (!hw_pointer_available()) {
+        factory_paw_launcher_disable();
+    } else if (!paw_launcher_adapter_active) {
+        factory_paw_launcher_enable_if_menu();
+    }
+#endif
+
     if (lockscreen_encoder_draining) {
         if ((int32_t)(lv_tick_get() - lockscreen_encoder_drain_until) < 0) {
             lv_set_encoder_input_suppressed(true);
@@ -1592,6 +2135,9 @@ static void ui_poll_timer_callback(lv_timer_t *t)
 #if LOCKSCREEN_HAS_BOOT_UNLOCK
         /* BOOT button (GPIO0) unlocks directly; do not enable the keyboard. */
         if (digitalRead(0) == LOW) {
+#if defined(ARDUINO_T_DECK_V2)
+            factory_boot_unlock_consumed = true;
+#endif
             clock_swipe_wake = true;
         }
 #endif
@@ -1636,6 +2182,9 @@ static void ui_poll_timer_callback(lv_timer_t *t)
             lv_obj_add_flag(clock_page, LV_OBJ_FLAG_HIDDEN);
             lv_obj_set_y(clock_page, 0);
             lv_obj_remove_flag(main_screen, LV_OBJ_FLAG_HIDDEN);
+#if FACTORY_HAS_PAW_A350
+            factory_paw_launcher_enable_if_menu();
+#endif
             lv_timer_pause(clock_timer);
             hw_set_kb_backlight(keyboard_level);
             /* Restore hardware feedback */
@@ -1691,6 +2240,9 @@ static void ui_poll_timer_callback(lv_timer_t *t)
     bool timeout = lv_display_get_inactive_time(NULL) > SCREEN_TIMEOUT;
     if (timeout) {
         if (!lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN) && get_enter_low_power_flag()) {
+#if FACTORY_HAS_PAW_A350
+            factory_paw_launcher_disable();
+#endif
             lv_obj_add_flag(main_screen, LV_OBJ_FLAG_HIDDEN);
 
             keyboard_level = hw_get_kb_backlight();
@@ -1791,6 +2343,27 @@ static void boot_anim_timer_cb(lv_timer_t *t)
 /* ============================================================
  *  setupGui  — main entry
  * ============================================================ */
+static void factory_create_main_tileview()
+{
+    /* ── Main tileview ── */
+    main_screen = lv_tileview_create(lv_screen_active());
+    lv_obj_align(main_screen, LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_obj_set_size(main_screen, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_opa(main_screen, LV_OPA_TRANSP, 0);
+
+    /* Tile (0,0) = menu, Tile (0,1) = app content */
+    menu_panel = lv_tileview_add_tile(main_screen, 0, 0, LV_DIR_HOR);
+    lv_tileview_add_tile(main_screen, 0, 1, LV_DIR_HOR);
+
+    lv_obj_set_scrollbar_mode(main_screen, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_remove_flag(main_screen, LV_OBJ_FLAG_SCROLLABLE);
+#if FACTORY_HAS_PAW_A350
+    /* Adding a tile does not initialize the active tile in the display engine. */
+    lv_tileview_set_tile(main_screen, menu_panel, LV_ANIM_OFF);
+#endif
+
+}
+
 void setupGui()
 {
     /* Load saved theme preset */
@@ -1899,32 +2472,27 @@ void setupGui()
 
     menu_g = lv_group_create();
     app_g = lv_group_create();
+#if defined(ARDUINO) && defined(ARDUINO_T_DECK_V2)
+    factory_boot_indev = lv_indev_create();
+    lv_indev_set_type(factory_boot_indev, LV_INDEV_TYPE_ENCODER);
+    lv_indev_set_read_cb(factory_boot_indev, factory_boot_confirm_read);
+#endif
     set_default_group(menu_g);
+#if defined(ARDUINO) && defined(ARDUINO_T_DECK_V2)
+    instance.onEvent(BUTTON_EVENT, factory_boot_button_confirm_event);
+    instance.onEvent(TRACKBALL_EVENT, factory_trackball_navigation_event);
+#endif
 
-    /* ── Main tileview ── */
-    main_screen = lv_tileview_create(lv_screen_active());
-    lv_obj_align(main_screen, LV_ALIGN_TOP_RIGHT, 0, 0);
-    lv_obj_set_size(main_screen, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_style_bg_opa(main_screen, LV_OPA_TRANSP, 0);
-
-    /* Tile (0,0) = menu, Tile (0,1) = app content */
-    menu_panel = lv_tileview_add_tile(main_screen, 0, 0, LV_DIR_HOR);
-    lv_tileview_add_tile(main_screen, 0, 1, LV_DIR_HOR);
-
-    lv_obj_set_scrollbar_mode(main_screen, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_remove_flag(main_screen, LV_OBJ_FLAG_SCROLLABLE);
+    factory_create_main_tileview();
 
     /* ── Register all apps ── */
     extern app_t ui_sys_main;
-    extern app_t ui_radio_main;
     extern app_t ui_lora_hub_main;
-    extern app_t ui_audio_main;
     extern app_t ui_music_player_main;
     extern app_t ui_net_radio_main;
     extern app_t ui_wireless_main;
     extern app_t ui_monitor_main;
     extern app_t ui_power_main;
-    extern app_t ui_info_main;
 #if !defined(EXCLUDE_DRV2605)
     extern app_t ui_vibration_main;
 #endif
@@ -1932,8 +2500,6 @@ void setupGui()
     extern app_t ui_music_eyes_main;
     extern app_t ui_keyboard_main;
     extern app_t ui_sensor_main;
-    extern app_t ui_sensor_logger_main;
-    extern app_t ui_msgchat_main;
     extern app_t ui_ble_hid_main;
     extern app_t ui_factory_main;
     extern app_t ui_i2c_scanner_main;
@@ -2004,9 +2570,6 @@ void setupGui()
 
 #if !defined(EXCLUDE_NRF24)
     if (hw_has_nrf24()) {
-        // Legacy NRF24 UI is retained in the source tree but no longer exposed.
-        // extern app_t ui_nrf24_main;
-        // register_app("NRF24", &img_radio, &ui_nrf24_main);
         extern app_t ui_nrf24_console_main;
         register_app("NRF24 Lab", &img_nrf24_lab, &ui_nrf24_console_main);
         extern app_t ui_nrf24_scan_main;
@@ -2044,7 +2607,6 @@ void setupGui()
     extern app_t ui_trackball_main;
     register_app("Trackball", &img_track, &ui_trackball_main);
 
-    // extern app_t ui_paw_mouse_main;
 #endif
 
 #if defined(ARDUINO)
@@ -2142,7 +2704,6 @@ void setupGui()
 #endif
 
 #if !defined(EXCLUDE_AUDIO_PLAYER)
-    // register_app("Music", &img_music, &ui_audio_main);
     register_app("Player", &img_music, &ui_music_player_main);
     register_app("Net Radio", &img_network_radio, &ui_net_radio_main);
 
@@ -2185,9 +2746,6 @@ void setupGui()
 #if !defined(EXCLUDE_LORA)
     if (has_lora_hardware) {
 #if !defined(EXCLUDE_CC1101_TOOL)
-        // Legacy CC1101 UI is retained in the source tree but no longer exposed.
-        // extern app_t ui_cc1101_tool_main;
-        // register_app("Sub-G", &img_radio, &ui_cc1101_tool_main);
         extern app_t ui_cc1101_console_main;
         register_app("CC1101 Lab", &img_cc1101, &ui_cc1101_console_main);
 #else
@@ -2199,13 +2757,6 @@ void setupGui()
 #if !defined(EXCLUDE_LORAWAN)
         extern app_t ui_lorawan_lr1121_main;
         register_app("LoRaWAN", &img_lorawan, &ui_lorawan_lr1121_main);
-#endif
-
-        // register_app("Sub-G Tools", &img_radio, &ui_radio_main);
-
-#ifndef EXCLUDE_LORA_SCANNER
-        // extern app_t ui_lora_scanner_main;
-        // register_app("LoRa Scan", &img_radio, &ui_lora_scanner_main);
 #endif
     }
 
@@ -2273,10 +2824,6 @@ void setupGui()
     const char *sensorName = hw_get_sensor_type() == SENSOR_TYPE_IMU ? "IMU" : "Accel";
     register_app(sensorName, &img_gyroscope, &ui_sensor_main);
 #endif
-#if !defined(EXCLUDE_SENSOR_LOGGER)
-    // register_app("Sensor Log", &img_gyroscope, &ui_sensor_logger_main);
-#endif
-
     /* ── Build the grid menu ── */
     build_grid_menu(menu_panel);
 
@@ -2299,5 +2846,10 @@ void setupGui()
 #endif
 #if FACTORY_HAS_TOUCH_INPUT
     show_touch_guide();
+#endif
+#if FACTORY_HAS_PAW_A350
+    factory_launcher_visible = true;
+    factory_paw_launcher_enable_if_menu();
+    lv_timer_create(factory_paw_launcher_poll, 10, NULL);
 #endif
 }

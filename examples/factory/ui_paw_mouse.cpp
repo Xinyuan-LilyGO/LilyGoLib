@@ -4,7 +4,8 @@
  * @license   MIT
  * @copyright Copyright (c) 2026  ShenZhen XinYuan Electronic Technology Co., Ltd
  * @date      2026-06-05
- * 
+ *
+ * Displays PAW motion and forwards it to the active wireless mouse session.
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
@@ -382,6 +383,8 @@ static void trackball_callback(int8_t delta_x, int8_t delta_y)
     last_report_x = delta_x;
     last_report_y = delta_y;
     motion_count++;
+    LILYGO_LOG_D("[Factory][PAW-Mouse] t=%lu input=%d,%d count=%lu pending=%.1f,%.1f", (unsigned long)millis(),
+                 delta_x, delta_y, (unsigned long)motion_count, (double)pending_x, (double)pending_y);
     update_preview_dot(delta_x, delta_y);
 }
 
@@ -490,7 +493,7 @@ static void cleanup(void)
         lv_timer_delete(ui_timer);
         ui_timer = NULL;
     }
-    hw_set_trackball_callback(NULL);
+    hw_clear_trackball_callback(trackball_callback);
     hw_set_button_callback(NULL);
 #ifdef ARDUINO
     paw_mouse_app_active = false;
@@ -617,7 +620,7 @@ void ui_paw_mouse_enter(lv_obj_t *parent)
     pending_x = 0.0f;
     pending_y = 0.0f;
 
-    hw_set_trackball_callback(trackball_callback);
+    hw_set_trackball_callback(trackball_callback, "paw-mouse");
     hw_set_button_callback(button_callback);
     send_timer = lv_timer_create(send_timer_cb, PAW_MOUSE_SEND_PERIOD_MS, NULL);
     ui_timer = lv_timer_create(ui_timer_cb, 250, NULL);

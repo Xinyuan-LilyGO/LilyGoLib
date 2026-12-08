@@ -21,11 +21,26 @@ static lv_group_t *menu_g;
 static  user_setting_params_t local_param;
 static uint8_t local_rotary_step_divider = 1;
 static bool local_keyboard_navigation_enabled = true;
-static uint8_t local_audio_jack_mode = AUDIO_JACK_MODE_CTIA;
 static uint8_t local_mic_input_source = MIC_INPUT_SOURCE_INTERNAL;
 static uint32_t get_ip_id = 0;
 static lv_obj_t *quit_btn = NULL;
 static lv_obj_t *temperature, *humidity, *pressure, *altitude;
+#if FACTORY_HAS_PAW_A350
+static lv_obj_t *paw_launcher_control = NULL;
+static lv_obj_t *paw_status_label = NULL;
+
+static void update_paw_status()
+{
+    const bool available = hw_pointer_available();
+    if (paw_launcher_control) {
+        if (available) lv_obj_remove_state(paw_launcher_control, LV_STATE_DISABLED);
+        else lv_obj_add_state(paw_launcher_control, LV_STATE_DISABLED);
+    }
+    if (paw_status_label) {
+        lv_label_set_text(paw_status_label, available ? "Detected" : "Not detected");
+    }
+}
+#endif
 
 #if defined(ARDUINO_T_LORA_PAGER) && defined(USING_INPUT_DEV_ROTARY)
 #define UI_SYS_HAS_ROTARY_STEP_SETTING 1
@@ -45,19 +60,13 @@ static lv_obj_t *temperature, *humidity, *pressure, *altitude;
 #define UI_SYS_HAS_DISPLAY_ROTATION_SETTING 0
 #endif
 
-#if defined(T_DECK_V2_REV07) && defined(EXPANDS_AUDIO_JACK_SEL)
-#define UI_SYS_HAS_AUDIO_JACK_SETTING 1
-#else
-#define UI_SYS_HAS_AUDIO_JACK_SETTING 0
-#endif
-
-#if defined(T_DECK_V2_REV07) && defined(USING_AUDIO_CODEC)
+#if defined(ARDUINO_T_DECK_V2) && defined(USING_AUDIO_CODEC)
 #define UI_SYS_HAS_MIC_INPUT_SOURCE_SETTING 1
 #else
 #define UI_SYS_HAS_MIC_INPUT_SOURCE_SETTING 0
 #endif
 
-#if UI_SYS_HAS_AUDIO_JACK_SETTING || UI_SYS_HAS_MIC_INPUT_SOURCE_SETTING
+#if UI_SYS_HAS_MIC_INPUT_SOURCE_SETTING
 #define UI_SYS_HAS_AUDIO_SETTING 1
 #else
 #define UI_SYS_HAS_AUDIO_SETTING 0
@@ -154,6 +163,9 @@ static void sys_timer_event_cb(lv_timer_t *t)
     }
     update_button_monitor_labels();
     update_storage_label();
+#if FACTORY_HAS_PAW_A350
+    update_paw_status();
+#endif
 
 #ifdef USING_BME280
     float temp,  humi,  press,  alt;
@@ -177,6 +189,10 @@ static long map_r(long x, long in_min, long in_max, long out_min, long out_max)
 
 static void back_event_handler(lv_event_t *e)
 {
+#if FACTORY_HAS_PAW_A350
+    paw_launcher_control = NULL;
+    paw_status_label = NULL;
+#endif
     if (deferred_timer) {
         lv_timer_del(deferred_timer);
         deferred_timer = NULL;
@@ -278,6 +294,14 @@ static void keyboard_navigation_cb(lv_event_t *e)
 }
 #endif
 
+#if FACTORY_HAS_PAW_A350
+static void paw_launcher_enabled_cb(lv_event_t *e)
+{
+    lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
+    hw_set_paw_launcher_enabled(lv_obj_has_state(obj, LV_STATE_CHECKED));
+}
+#endif
+
 #if UI_SYS_HAS_ROTARY_STEP_SETTING
 static void rotary_step_divider_cb(lv_event_t *e)
 {
@@ -287,16 +311,6 @@ static void rotary_step_divider_cb(lv_event_t *e)
     hw_set_rotary_step_divider(val);
 }
 #endif
-
-static uint8_t audio_jack_mode_from_index(uint16_t index)
-{
-    return index == AUDIO_JACK_MODE_OMTP ? AUDIO_JACK_MODE_OMTP : AUDIO_JACK_MODE_CTIA;
-}
-
-static uint8_t audio_jack_mode_to_index(uint8_t mode)
-{
-    return mode == AUDIO_JACK_MODE_OMTP ? AUDIO_JACK_MODE_OMTP : AUDIO_JACK_MODE_CTIA;
-}
 
 #if UI_SYS_HAS_MIC_INPUT_SOURCE_SETTING
 static uint8_t mic_input_source_from_index(uint16_t index)
@@ -321,16 +335,6 @@ static void otg_output_cb(lv_event_t *e)
         }
     }
 }
-
-#if UI_SYS_HAS_AUDIO_JACK_SETTING
-static void audio_jack_mode_cb(lv_event_t *e)
-{
-    lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
-    uint8_t mode = audio_jack_mode_from_index(lv_dropdown_get_selected(obj));
-    local_audio_jack_mode = mode;
-    hw_set_audio_jack_mode(mode);
-}
-#endif
 
 #if UI_SYS_HAS_MIC_INPUT_SOURCE_SETTING
 static void mic_input_source_cb(lv_event_t *e)
@@ -505,6 +509,9 @@ typedef enum {
     UI_SYS_BUILD_DISPLAY_THEME,
     UI_SYS_BUILD_ROTARY,
     UI_SYS_BUILD_KEYBOARD_NAV,
+#if FACTORY_HAS_PAW_A350
+    UI_SYS_BUILD_PAW_LAUNCHER,
+#endif
     UI_SYS_BUILD_AUDIO,
     UI_SYS_BUILD_POWER_CARD,
     UI_SYS_BUILD_POWER_OTG,
@@ -653,21 +660,35 @@ static bool run_sys_deferred_step()
         ui_create_card_switch(sys_deferred_card, LV_SYMBOL_KEYBOARD, "Keyboard Nav",
                               local_keyboard_navigation_enabled, keyboard_navigation_cb);
 #endif
+#if FACTORY_HAS_PAW_A350
+        sys_deferred_step = UI_SYS_BUILD_PAW_LAUNCHER;
+#else
+        sys_deferred_step = UI_SYS_BUILD_AUDIO;
+#endif
+        break;
+
+#if FACTORY_HAS_PAW_A350
+    case UI_SYS_BUILD_PAW_LAUNCHER: {
+#if !UI_SYS_HAS_ROTARY_STEP_SETTING
+        sys_deferred_card = ui_create_card(page_container, "Input");
+#endif
+        lv_obj_t *row = ui_create_card_switch(sys_deferred_card, LV_SYMBOL_SETTINGS,
+                                               "PAW Launcher",
+                                               hw_get_paw_launcher_enabled(),
+                                               paw_launcher_enabled_cb);
+        paw_launcher_control = lv_obj_get_child(row, lv_obj_get_child_count(row) - 1);
+        row = ui_create_card_info(sys_deferred_card, LV_SYMBOL_SETTINGS, "PAW350", "");
+        paw_status_label = lv_obj_get_child(row, lv_obj_get_child_count(row) - 1);
+        update_paw_status();
         sys_deferred_step = UI_SYS_BUILD_AUDIO;
         break;
+    }
+#endif
 
     case UI_SYS_BUILD_AUDIO:
 #if UI_SYS_HAS_AUDIO_SETTING
-        if (hw_has_audio_jack_mode_setting() || hw_has_mic_input_source_setting()) {
+        if (hw_has_mic_input_source_setting()) {
             sys_deferred_card = ui_create_card(page_container, "Audio");
-#if UI_SYS_HAS_AUDIO_JACK_SETTING
-            if (hw_has_audio_jack_mode_setting()) {
-                ui_create_card_dropdown(sys_deferred_card, LV_SYMBOL_AUDIO, "Jack",
-                                        "CTIA\nTRRS",
-                                        audio_jack_mode_to_index(local_audio_jack_mode),
-                                        audio_jack_mode_cb);
-            }
-#endif
 #if UI_SYS_HAS_MIC_INPUT_SOURCE_SETTING
             if (hw_has_mic_input_source_setting()) {
                 ui_create_card_dropdown(sys_deferred_card, LV_SYMBOL_AUDIO, "Mic Source",
@@ -994,6 +1015,10 @@ static void start_sys_deferred_build()
 
 void ui_sys_enter(lv_obj_t *parent)
 {
+#if FACTORY_HAS_PAW_A350
+    paw_launcher_control = NULL;
+    paw_status_label = NULL;
+#endif
     menu_g = lv_group_get_default();
     hw_get_user_setting(local_param);
     theme_preset_idx = local_param.theme_preset_idx;
@@ -1009,9 +1034,6 @@ void ui_sys_enter(lv_obj_t *parent)
 #endif
 #if UI_SYS_HAS_KEYBOARD_NAV_SETTING
     local_keyboard_navigation_enabled = hw_get_keyboard_navigation_enabled();
-#endif
-#if UI_SYS_HAS_AUDIO_JACK_SETTING
-    local_audio_jack_mode = hw_get_audio_jack_mode();
 #endif
 #if UI_SYS_HAS_MIC_INPUT_SOURCE_SETTING
     local_mic_input_source = hw_get_mic_input_source();

@@ -217,10 +217,13 @@ static const char *logical_key_name(uint8_t logical, char *buffer, size_t size)
     default:
         break;
     }
+    if (instance.kb.isMicrophoneKey(logical) && !symbol_active) {
+        return "MIC";
+    }
     if (instance.kb.isBackspaceKey(logical)) {
         return "Backspace";
     }
-    if (instance.kb.isSpeakerKey(logical)) {
+    if (symbol_active && instance.kb.isSpeakerKey(logical)) {
         return "Speaker";
     }
     return key_name(mapped_key_char(logical, symbol_active, caps_active), buffer, size);

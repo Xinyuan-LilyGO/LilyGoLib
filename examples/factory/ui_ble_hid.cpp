@@ -165,6 +165,8 @@ static void pointer_callback(int8_t delta_x, int8_t delta_y)
     last_report_x = delta_x;
     last_report_y = delta_y;
     motion_count++;
+    LILYGO_LOG_D("[Factory][BLE-HID] t=%lu input=%d,%d count=%lu pending=%.1f,%.1f", (unsigned long)millis(),
+                 delta_x, delta_y, (unsigned long)motion_count, (double)pending_x, (double)pending_y);
     update_preview_dot(delta_x, delta_y);
 }
 
@@ -255,7 +257,7 @@ static void cleanup()
         ui_timer = nullptr;
     }
     hw_set_keyboard_read_callback(nullptr);
-    hw_set_trackball_callback(nullptr);
+    hw_clear_trackball_callback(pointer_callback);
     hw_set_pointer_button_callback(nullptr);
     disable_keyboard();
     ble_hid_helper::stop();
@@ -410,7 +412,7 @@ void ui_ble_hid_enter(lv_obj_t *parent)
         enable_keyboard();
     }
     if (hw_pointer_available()) {
-        hw_set_trackball_callback(pointer_callback);
+        hw_set_trackball_callback(pointer_callback, "ble-hid");
         hw_set_pointer_button_callback(pointer_button_callback);
         mouse_timer = lv_timer_create(mouse_timer_cb, BLE_HID_MOUSE_PERIOD_MS, nullptr);
     }

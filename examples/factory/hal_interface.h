@@ -394,11 +394,6 @@ typedef struct {
     uint8_t lockscreen_unlock_mode;
 } user_setting_params_t;
 
-typedef enum {
-    AUDIO_JACK_MODE_CTIA = 0,
-    AUDIO_JACK_MODE_OMTP = 1,
-} audio_jack_mode_t;
-
 /**
  * @brief Structure to hold audio parameters.
  *
@@ -530,6 +525,7 @@ typedef enum {
 } hw_trackball_dir;
 
 using TrackballEventCallback = void(*)(int8_t delta_x, int8_t delta_y);
+using PointerContactCallback = void(*)(bool contact);
 using ButtonEventCallback = void(*)(uint8_t idx, uint8_t state);
 
 typedef enum : uint8_t {
@@ -1315,6 +1311,19 @@ bool hw_get_touch_guide_dismissed(void);
 void hw_set_touch_guide_dismissed(bool dismissed);
 
 /**
+ * @brief Check whether PAW350 movement may steer the Factory launcher.
+ *
+ * This setting is compiled only for the T-Deck V2 PAW350 capability and is
+ * intentionally separate from the generic pointer/trackball availability.
+ */
+bool hw_get_paw_launcher_enabled(void);
+
+/**
+ * @brief Enable or disable PAW350 movement in the Factory launcher and save it.
+ */
+void hw_set_paw_launcher_enabled(bool enabled);
+
+/**
  * @brief Get the display timeout in milliseconds.
  *
  * This function returns the current display timeout value in milliseconds.
@@ -1449,29 +1458,6 @@ uint8_t hw_get_rotary_step_divider_min();
  * @return Maximum supported step divider.
  */
 uint8_t hw_get_rotary_step_divider_max();
-
-/**
- * @brief Check if the board supports audio jack mode switching.
- *
- * @return True when CTIA/TRRS switching is available.
- */
-bool hw_has_audio_jack_mode_setting();
-
-/**
- * @brief Apply and persist the audio jack mode.
- *
- * CTIA drives EXPANDS_AUDIO_JACK_SEL low. TRRS drives it high.
- *
- * @param mode One of audio_jack_mode_t.
- */
-void hw_set_audio_jack_mode(uint8_t mode);
-
-/**
- * @brief Get the current persisted audio jack mode.
- *
- * @return One of audio_jack_mode_t.
- */
-uint8_t hw_get_audio_jack_mode();
 
 /**
  * @brief Check if the indicator LED is available.
@@ -2114,7 +2100,8 @@ void hw_bme_get_data(float &temp, float &humi, float &press, float &alt);
  *
  * @param callback The callback function to set.
  */
-void hw_set_trackball_callback(TrackballEventCallback callback);
+// owner is a stable diagnostic label; it does not change slot ownership.
+void hw_set_trackball_callback(TrackballEventCallback callback, const char *owner = "external");
 
 /**
  * @brief Check whether the board's pointer device was initialized.
@@ -2125,6 +2112,19 @@ void hw_set_trackball_callback(TrackballEventCallback callback);
  * @return True when pointer movement events are available.
  */
 bool hw_pointer_available();
+
+/**
+ * @brief Return the latest PAW350 finger-contact state.
+ *
+ * This is a contact signal only; it does not imply PAW motion data is ready.
+ */
+bool hw_pointer_contact();
+
+/** @brief Register the PAW contact observer; NULL unregisters the observer. */
+void hw_set_pointer_contact_callback(PointerContactCallback callback);
+
+/** @brief Release a motion slot only if it is still held by this callback. */
+void hw_clear_trackball_callback(TrackballEventCallback owner);
 
 /**
  * @brief Set a normalized pointer-button callback.
@@ -2409,7 +2409,7 @@ void hw_set_usb_rf_switch(bool to_usb);
 #endif
 
 #ifndef FACTORY_HAS_AXP2602_GUAGE
-#if defined(USING_AXP2602_GAUGE) || defined(T_DECK_V2_REV06) || defined(T_DECK_V2_REV07)
+#if defined(USING_AXP2602_GAUGE) ||  defined(ARDUINO_T_DECK_V2)
 #define FACTORY_HAS_AXP2602_GUAGE      1
 #else
 #define FACTORY_HAS_AXP2602_GUAGE      0
@@ -2464,6 +2464,16 @@ void hw_set_usb_rf_switch(bool to_usb);
 #define FACTORY_HAS_TRACKBALL          1
 #else
 #define FACTORY_HAS_TRACKBALL          0
+#endif
+#endif
+
+/* The desktop PAW350 mode is deliberately narrower than generic trackball
+ * support: only the unified Arduino T-Deck V2 variant exposes it. */
+#ifndef FACTORY_HAS_PAW_A350
+#if defined(ARDUINO) && defined(ARDUINO_T_DECK_V2) && defined(USING_TRACKBALL_V2)
+#define FACTORY_HAS_PAW_A350           1
+#else
+#define FACTORY_HAS_PAW_A350           0
 #endif
 #endif
 
@@ -2601,7 +2611,7 @@ void hw_set_usb_rf_switch(bool to_usb);
 #endif
 
 #ifndef FACTORY_HAS_COMPASS
-#if defined(USING_MAG_COMPASS) || defined(USING_MAG_QMC5883) || defined(USING_MAG_QMC6309)
+#if defined(USING_MAG_COMPASS) || defined(USING_MAG_QMC6309)
 #define FACTORY_HAS_COMPASS            1
 #else
 #define FACTORY_HAS_COMPASS            0

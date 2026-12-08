@@ -16,6 +16,10 @@
 #include <string.h>
 #include <strings.h>
 
+#if FACTORY_HAS_PAW_A350
+extern void ui_factory_paw_launcher_refresh(void);
+#endif
+
 #ifdef ARDUINO
 #include <sys/time.h>
 
@@ -30,7 +34,7 @@ extern void ui_t_embed_ws2812_suspend(void);
 #define ROTARY_STEP_DIVIDER_MIN 1
 #define ROTARY_STEP_DIVIDER_MAX 4
 static constexpr uint32_t APP_SETTINGS_MAGIC = 0x53455431; // SET1
-static constexpr uint16_t APP_SETTINGS_VERSION = 2;
+static constexpr uint16_t APP_SETTINGS_VERSION = 4;
 static constexpr uint8_t HAPTIC_EFFECT_MIN = 1;
 static constexpr uint8_t HAPTIC_EFFECT_MAX = 117;
 static constexpr uint8_t HAPTIC_EFFECT_DEFAULT = 1;
@@ -46,12 +50,12 @@ typedef struct {
     int32_t daylight_offset_sec;
     uint8_t nav_auto_hide_enabled;
     uint8_t rotary_step_divider;
-    uint8_t audio_jack_mode;
     uint8_t mic_input_source;
     uint8_t haptic_effect;
     uint8_t touch_guide_dismissed;
     uint8_t keyboard_navigation_mode;
     uint8_t display_rotation;
+    uint8_t paw_launcher_enabled;
     // Keep the blob size stable when adding small persisted settings later.
     uint8_t reserved[54];
 } app_settings_storage_t;
@@ -62,12 +66,12 @@ static int32_t timezone_offset_sec = GMT_OFFSET_SECOND;
 static int32_t daylight_offset_sec = 0;
 static bool nav_auto_hide_enabled = false;
 static uint8_t rotary_step_divider = 1;
-static uint8_t audio_jack_mode = AUDIO_JACK_MODE_CTIA;
 static uint8_t mic_input_source = MIC_INPUT_SOURCE_INTERNAL;
 static uint8_t haptic_effect = HAPTIC_EFFECT_DEFAULT;
 static bool touch_guide_dismissed = false;
 static bool keyboard_navigation_enabled = true;
 static uint8_t display_rotation = 0;
+static bool paw_launcher_enabled = false;
 static uint8_t keyboard_layout = KEYBOARD_LAYOUT_QWERTY;
 static bool keyboard_layout_loaded = false;
 
@@ -121,11 +125,6 @@ static uint8_t clamp_rotary_step_divider(uint8_t divider)
         return max_divider;
     }
     return divider;
-}
-
-static uint8_t clamp_audio_jack_mode(uint8_t mode)
-{
-    return mode == AUDIO_JACK_MODE_OMTP ? AUDIO_JACK_MODE_OMTP : AUDIO_JACK_MODE_CTIA;
 }
 
 static uint8_t clamp_mic_input_source(uint8_t source)
@@ -239,23 +238,12 @@ static uint8_t apply_rotary_step_divider(uint8_t divider)
     return divider;
 }
 
-static uint8_t apply_audio_jack_mode(uint8_t mode)
-{
-    mode = clamp_audio_jack_mode(mode);
-    audio_jack_mode = mode;
-
-#if defined(ARDUINO) && defined(T_DECK_V2_REV07) && defined(EXPANDS_AUDIO_JACK_SEL)
-    instance.expander.digitalWrite(EXPANDS_AUDIO_JACK_SEL, mode == AUDIO_JACK_MODE_OMTP ? HIGH : LOW);
-#endif
-    return mode;
-}
-
 static bool apply_mic_input_source(uint8_t source)
 {
     source = clamp_mic_input_source(source);
     mic_input_source = source;
 
-#if defined(ARDUINO) && defined(T_DECK_V2_REV07) && defined(USING_AUDIO_CODEC)
+#if defined(ARDUINO) && defined(ARDUINO_T_DECK_V2) && defined(USING_AUDIO_CODEC)
     const uint8_t es8388_adc_control1 = 0x09;
     const uint8_t es8388_adc_control2 = 0x0A;
     const uint8_t es8388_adc_control4 = 0x0C;
@@ -369,12 +357,16 @@ static void set_default_app_settings(app_settings_storage_t &settings)
     settings.timezone_offset_sec = GMT_OFFSET_SECOND;
     settings.daylight_offset_sec = 0;
     settings.nav_auto_hide_enabled = false;
-    settings.audio_jack_mode = AUDIO_JACK_MODE_CTIA;
     settings.mic_input_source = MIC_INPUT_SOURCE_INTERNAL;
     settings.haptic_effect = HAPTIC_EFFECT_DEFAULT;
     settings.touch_guide_dismissed = false;
     settings.keyboard_navigation_mode = KEYBOARD_NAV_ENABLED;
     settings.display_rotation = 0;
+#if FACTORY_HAS_PAW_A350
+    settings.paw_launcher_enabled = 1;
+#else
+    settings.paw_launcher_enabled = 0;
+#endif
 #ifdef ARDUINO
     settings.rotary_step_divider = get_default_rotary_step_divider();
 #else
@@ -396,7 +388,6 @@ static void normalize_app_settings(app_settings_storage_t &settings)
     settings.size = (uint16_t)sizeof(settings);
     settings.nav_auto_hide_enabled = settings.nav_auto_hide_enabled ? 1 : 0;
     settings.rotary_step_divider = clamp_rotary_step_divider(settings.rotary_step_divider);
-    settings.audio_jack_mode = clamp_audio_jack_mode(settings.audio_jack_mode);
     settings.mic_input_source = clamp_mic_input_source(settings.mic_input_source);
     settings.haptic_effect = clamp_haptic_effect(settings.haptic_effect);
     settings.touch_guide_dismissed = settings.touch_guide_dismissed ? 1 : 0;
@@ -404,6 +395,11 @@ static void normalize_app_settings(app_settings_storage_t &settings)
         settings.keyboard_navigation_mode == KEYBOARD_NAV_DISABLED ?
         KEYBOARD_NAV_DISABLED : KEYBOARD_NAV_ENABLED;
     settings.display_rotation = clamp_display_rotation(settings.display_rotation);
+#if FACTORY_HAS_PAW_A350
+    settings.paw_launcher_enabled = settings.paw_launcher_enabled ? 1 : 0;
+#else
+    settings.paw_launcher_enabled = 0;
+#endif
     settings.user.lockscreen_unlock_mode = clamp_lockscreen_unlock_mode(settings.user.lockscreen_unlock_mode);
 }
 
@@ -414,12 +410,16 @@ static void apply_app_settings(const app_settings_storage_t &settings)
     daylight_offset_sec = settings.daylight_offset_sec;
     nav_auto_hide_enabled = settings.nav_auto_hide_enabled != 0;
     rotary_step_divider = clamp_rotary_step_divider(settings.rotary_step_divider);
-    audio_jack_mode = clamp_audio_jack_mode(settings.audio_jack_mode);
     mic_input_source = clamp_mic_input_source(settings.mic_input_source);
     haptic_effect = clamp_haptic_effect(settings.haptic_effect);
     touch_guide_dismissed = settings.touch_guide_dismissed != 0;
     keyboard_navigation_enabled = settings.keyboard_navigation_mode != KEYBOARD_NAV_DISABLED;
     apply_display_rotation(settings.display_rotation);
+#if FACTORY_HAS_PAW_A350
+    paw_launcher_enabled = settings.paw_launcher_enabled != 0;
+#else
+    paw_launcher_enabled = false;
+#endif
 }
 
 static void print_user_setting(const char *tag, const user_setting_params_t &setting)
@@ -455,8 +455,6 @@ static void print_user_setting(const char *tag, const user_setting_params_t &set
     LILYGO_LOG_PRINTF("[System]\n");
     LILYGO_LOG_PRINTF("  %-22s : %ld s\n", "Timezone offset", (long)timezone_offset_sec);
     LILYGO_LOG_PRINTF("  %-22s : %ld s\n", "Daylight offset", (long)daylight_offset_sec);
-    LILYGO_LOG_PRINTF("  %-22s : %u (%s)\n", "Audio jack mode", (unsigned)audio_jack_mode,
-           audio_jack_mode == AUDIO_JACK_MODE_OMTP ? "OMTP" : "CTIA");
     LILYGO_LOG_PRINTF("  %-22s : %u (%s)\n", "Mic input source", (unsigned)mic_input_source,
            mic_input_source == MIC_INPUT_SOURCE_JACK ? "jack" : "internal");
     LILYGO_LOG_PRINTF("========================================\n");
@@ -566,16 +564,20 @@ static const char *pmu_button_event_name(uint8_t event)
 #ifdef ARDUINO
 static bool load_app_settings()
 {
+    const size_t stored_size = prefs.getBytesLength(APP_SETTINGS_KEY);
     app_settings_storage_t stored = {};
-    bool valid = prefs.getBytes(APP_SETTINGS_KEY, &stored, sizeof(stored)) == sizeof(stored) &&
-                 app_settings_is_valid(stored);
-    if (!valid) {
-        set_default_app_settings(app_settings);
-        return false;
+    if (stored_size == sizeof(stored) &&
+            prefs.getBytes(APP_SETTINGS_KEY, &stored, sizeof(stored)) == sizeof(stored) &&
+            app_settings_is_valid(stored)) {
+        app_settings = stored;
+        normalize_app_settings(app_settings);
+        return true;
     }
-    app_settings = stored;
-    normalize_app_settings(app_settings);
-    return true;
+
+    // Only the current layout is valid. Older or malformed NVS data is reset
+    // by the caller and written back using the current layout.
+    set_default_app_settings(app_settings);
+    return false;
 }
 
 static bool save_app_settings()
@@ -2283,7 +2285,6 @@ void hw_init()
     instance.setHapticEffects(haptic_effect);
 #endif
     apply_rotary_step_divider(rotary_step_divider);
-    apply_audio_jack_mode(audio_jack_mode);
     // Restore the persisted timezone for localtime()/mktime() after reboot.
     configTime(timezone_offset_sec, daylight_offset_sec, "pool.ntp.org", "time.nist.gov");
 
@@ -2405,6 +2406,33 @@ void hw_set_touch_guide_dismissed(bool dismissed)
 #ifdef ARDUINO
     save_app_settings();
 #endif
+}
+
+bool hw_get_paw_launcher_enabled(void)
+{
+#if FACTORY_HAS_PAW_A350
+    return paw_launcher_enabled;
+#else
+    return false;
+#endif
+}
+
+void hw_set_paw_launcher_enabled(bool enabled)
+{
+#if FACTORY_HAS_PAW_A350
+    paw_launcher_enabled = enabled;
+    app_settings.paw_launcher_enabled = enabled ? 1 : 0;
+#else
+    (void)enabled;
+    paw_launcher_enabled = false;
+#endif
+#ifdef ARDUINO
+    save_app_settings();
+#endif
+#if FACTORY_HAS_PAW_A350
+    ui_factory_paw_launcher_refresh();
+#endif
+    LILYGO_LOG_PRINTF("[Factory][PAW] launcher:%u\n", (unsigned)(paw_launcher_enabled ? 1 : 0));
 }
 
 uint8_t hw_get_display_rotation()
@@ -3613,7 +3641,7 @@ void hw_set_mic_gain(float gain)
 
 bool hw_has_mic_input_source_setting()
 {
-#if defined(ARDUINO) && defined(T_DECK_V2_REV07) && defined(USING_AUDIO_CODEC)
+#if defined(ARDUINO) && defined(ARDUINO_T_DECK_V2) && defined(USING_AUDIO_CODEC)
     return true;
 #else
     return false;
@@ -4594,35 +4622,6 @@ uint8_t hw_get_rotary_step_divider_max()
 #endif
 }
 
-bool hw_has_audio_jack_mode_setting()
-{
-#if defined(ARDUINO) && defined(T_DECK_V2_REV07) && defined(EXPANDS_AUDIO_JACK_SEL)
-    return true;
-#else
-    return false;
-#endif
-}
-
-void hw_set_audio_jack_mode(uint8_t mode)
-{
-#ifdef ARDUINO
-    uint8_t applied = apply_audio_jack_mode(mode);
-#else
-    uint8_t applied = clamp_audio_jack_mode(mode);
-    audio_jack_mode = applied;
-#endif
-    app_settings.audio_jack_mode = applied;
-#ifdef ARDUINO
-    save_app_settings();
-#endif
-    LILYGO_LOG_PRINTF("audio_jack_mode     :%u\n", (unsigned)applied);
-}
-
-uint8_t hw_get_audio_jack_mode()
-{
-    return clamp_audio_jack_mode(audio_jack_mode);
-}
-
 bool hw_has_indicator_led()
 {
     return hw_get_device_online() & HW_LED_INDIC_ONLINE;
@@ -4754,7 +4753,7 @@ void hw_ir_function_select(bool enableSend)
 
 #ifdef USING_MAG_COMPASS
 
-#if defined(T_DECK_V2_REV07)
+#if defined(ARDUINO_T_DECK_V2)
 static constexpr uint32_t MAG_CAL_MAGIC = 0x4D414734; // MAG4, Rev0.7 board-side remap
 #else
 static constexpr uint32_t MAG_CAL_MAGIC = 0x4D414733; // MAG3, board-side remap applied
@@ -4773,7 +4772,7 @@ static mag_calibration_t active_mag_cal = {0, 0, 0, false};
 static mag_calibration_t hw_mag_board_cal_to_sensor_cal(const mag_calibration_t &cal)
 {
     mag_calibration_t mapped;
-#if defined(T_DECK_V2_REV07)
+#if defined(ARDUINO_T_DECK_V2)
     // Rev0.7 rotated the QMC6309 placement relative to Rev0.6: board = {-X, Y, -Z}.
     mapped.x = -cal.x;
     mapped.y = cal.y;
@@ -4853,7 +4852,7 @@ bool hw_mag_read(mag_data_t &params)
 #ifdef ARDUINO
     MagnetometerData data;
     if (instance.mag.readData(data)) {
-#if defined(T_DECK_V2_REV07)
+#if defined(ARDUINO_T_DECK_V2)
         params.raw_x = -data.raw.x;
         params.raw_y = data.raw.y;
         params.raw_z = -data.raw.z;
@@ -5043,12 +5042,25 @@ static void pointerButtonEventCallback(const DeviceEvent &event, void *user_data
     defined(USING_TDECK_TRACKBALL))
 
 static TrackballEventCallback _trackball_cb = NULL;
+#if LILYGO_DEBUG_ENABLED
+static const char *trackball_owner = "none";
+static uint32_t trackball_delivery = 0;
+#endif
 
 static void trackballEventCallback(const DeviceEvent &event, void *user_data)
 {
     const TrackballXY_t *data = instance.getTrackballXY(event);
-    if (_trackball_cb && data) {
+    LILYGO_LOG_ONLY(++trackball_delivery);
+    LILYGO_LOG_D("[Factory][Pointer] t=%lu delivery=%lu owner=%s payload=%u motion=%d xy=%d,%d action=%s",
+                 (unsigned long)millis(), (unsigned long)trackball_delivery, trackball_owner,
+                 (unsigned)event.payload_type, data ? (int)data->status : -1,
+                 data ? data->delta_x : 0, data ? data->delta_y : 0,
+                 !_trackball_cb ? "no-consumer" : data && data->status != MotionStatus::MOTION_DETECTED ? "no-motion" : "deliver");
+    if (_trackball_cb && data && data->status == MotionStatus::MOTION_DETECTED) {
         _trackball_cb(data->delta_x, data->delta_y);
+        return;
+    }
+    if (data) {
         return;
     }
     if (_trackball_cb) {
@@ -5065,18 +5077,56 @@ static void trackballEventCallback(const DeviceEvent &event, void *user_data)
 
 #endif
 
-void hw_set_trackball_callback(TrackballEventCallback callback)
+void hw_set_trackball_callback(TrackballEventCallback callback, const char *owner)
 {
 #if defined(ARDUINO) && (defined(USING_TRACKBALL) || defined(USING_TRACKBALL_V2) || \
     defined(USING_TDECK_TRACKBALL))
-    // instance.setTrackballCallback(callback);
+    LILYGO_LOG_D("[Factory][Pointer] t=%lu slot=%s->%s", (unsigned long)millis(),
+                 trackball_owner, callback ? owner : "none");
+    LILYGO_LOG_ONLY(trackball_owner = callback ? owner : "none");
     if (callback) {
-        instance.onEvent(TRACKBALL_EVENT, trackballEventCallback);
+        if (!_trackball_cb) instance.onEvent(TRACKBALL_EVENT, trackballEventCallback);
         _trackball_cb = callback;
     } else {
         instance.removeEvent(TRACKBALL_EVENT, trackballEventCallback);
         _trackball_cb = NULL;
     }
+#endif
+}
+
+void hw_clear_trackball_callback(TrackballEventCallback owner)
+{
+#if defined(ARDUINO) && (defined(USING_TRACKBALL) || defined(USING_TRACKBALL_V2) || \
+    defined(USING_TDECK_TRACKBALL))
+    LILYGO_LOG_D("[Factory][Pointer] t=%lu release=%s owner=%s", (unsigned long)millis(),
+                 _trackball_cb == owner ? "owned" : "skip-other", trackball_owner);
+    if (_trackball_cb == owner) hw_set_trackball_callback(NULL);
+#else
+    (void)owner;
+#endif
+}
+
+#if FACTORY_HAS_PAW_A350
+static PointerContactCallback paw_contact_cb = NULL;
+static void pawContactEventCallback(const DeviceEvent &event, void *)
+{
+    if (paw_contact_cb && event.payload_type == DEVICE_EVENT_PAYLOAD_TRACKBALL_CONTACT) {
+        LILYGO_LOG_D("[Factory][Pointer] t=%lu contact=%u target=launcher", (unsigned long)millis(),
+                     event.payload.trackball_contact);
+        paw_contact_cb(event.payload.trackball_contact);
+    }
+}
+#endif
+
+void hw_set_pointer_contact_callback(PointerContactCallback callback)
+{
+#if FACTORY_HAS_PAW_A350
+    LILYGO_LOG_D("[Factory][Pointer] t=%lu contact-listener=%s", (unsigned long)millis(), callback ? "launcher" : "none");
+    instance.removeEvent(TRACKBALL_CONTACT_EVENT, pawContactEventCallback);
+    paw_contact_cb = callback;
+    if (callback) instance.onEvent(TRACKBALL_CONTACT_EVENT, pawContactEventCallback);
+#else
+    (void)callback;
 #endif
 }
 
@@ -5086,6 +5136,15 @@ bool hw_pointer_available()
     return instance.hasTrackball();
 #elif defined(ARDUINO) && (defined(USING_TRACKBALL) || defined(USING_TRACKBALL_V2))
     return (hw_get_device_online() & HW_PAW_A350_ONLINE) != 0;
+#else
+    return false;
+#endif
+}
+
+bool hw_pointer_contact()
+{
+#if defined(ARDUINO) && defined(ARDUINO_T_DECK_V2) && defined(USING_TRACKBALL_V2)
+    return instance.isPawFingerDetected();
 #else
     return false;
 #endif

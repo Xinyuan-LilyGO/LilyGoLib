@@ -5,6 +5,7 @@
  * @copyright Copyright (c) 2025  ShenZhen XinYuan Electronic Technology Co., Ltd
  * @date      2025-08-16
  *
+ * Displays the shared motion stream and button state in the Trackball test page.
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
@@ -21,11 +22,13 @@ static lv_obj_t *track_area;
 static lv_obj_t *right_led;
 static lv_obj_t *left_led;
 static lv_obj_t *center_led;
+static lv_coord_t ball_x = 0, ball_y = 0;
 
 static void update_pos(int8_t delta_x, int8_t delta_y)
 {
-    static lv_coord_t ball_x = 0;
-    static lv_coord_t ball_y = 0;
+    if (!page_container || !center_circle) return;
+    LILYGO_LOG_D("[Factory][Trackball] t=%lu input=%d,%d from=%ld,%ld", (unsigned long)millis(),
+                 delta_x, delta_y, (long)ball_x, (long)ball_y);
 
     ball_x += delta_x;
     ball_y += delta_y;
@@ -35,6 +38,8 @@ static void update_pos(int8_t delta_x, int8_t delta_y)
     if (ball_y < -ball_max_y) ball_y = -ball_max_y;
     if (ball_y > ball_max_y)  ball_y = ball_max_y;
     lv_obj_set_pos(center_circle, ball_x, ball_y);
+    LILYGO_LOG_D("[Factory][Trackball] t=%lu applied=%ld,%ld bounds=%ld,%ld", (unsigned long)millis(),
+                 (long)ball_x, (long)ball_y, (long)ball_max_x, (long)ball_max_y);
 }
 
 static void button_callback(uint8_t id, uint8_t state)
@@ -60,7 +65,8 @@ static void back_event_handler(lv_event_t *e)
     if (timer) {
         lv_timer_delete(timer); timer = NULL;
     }
-    hw_set_trackball_callback(NULL);
+    LILYGO_LOG_D("[Factory][Trackball] t=%lu exit", (unsigned long)millis());
+    hw_clear_trackball_callback(update_pos);
     hw_set_button_callback(NULL);
 
     if (page_container) {
@@ -68,11 +74,15 @@ static void back_event_handler(lv_event_t *e)
         page_container = NULL;
     }
 
+    center_circle = track_area = left_led = right_led = center_led = NULL;
+    ball_x = ball_y = 0;
     menu_show();
 }
 
 void ui_trackball_enter(lv_obj_t *parent)
 {
+    LILYGO_LOG_D("[Factory][Trackball] t=%lu enter available=%u", (unsigned long)millis(), hw_pointer_available());
+    ball_x = ball_y = 0;
     page_container = ui_create_app_page(parent, "Trackball", back_event_handler);
 
     /* Fill the entire content area with a single card */
@@ -149,13 +159,14 @@ void ui_trackball_enter(lv_obj_t *parent)
     lv_led_off(right_led);
     lv_led_set_color(right_led, lv_palette_main(LV_PALETTE_GREEN));
 
-    hw_set_trackball_callback(update_pos);
+    hw_set_trackball_callback(update_pos, "trackball");
     hw_set_button_callback(button_callback);
 }
 
 void ui_trackball_exit(lv_obj_t *parent)
 {
-
+    (void)parent;
+    if (page_container) back_event_handler(NULL);
 }
 
 app_t ui_trackball_main = {

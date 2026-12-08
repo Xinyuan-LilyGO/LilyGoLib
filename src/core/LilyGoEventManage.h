@@ -6,6 +6,7 @@
  * @copyright Copyright (c) 2025  ShenZhen XinYuan Electronic Technology Co., Ltd
  * @date      2025-03-18
  *
+ * Defines typed device events and dispatches registered board event handlers.
  */
 #pragma once
 
@@ -116,6 +117,7 @@ typedef enum {
     BUTTON_EVENT,        /**< Button event. */
     TRACKBALL_EVENT,     /**< Trackball event. */
     SDCARD_EVENT,        /**< SD card event. */
+    TRACKBALL_CONTACT_EVENT, /**< Finger contact changed on a continuous pointer. */
     ALL_EVENT_MAX,       /**< Wildcard used to register for every event. */
 } DeviceEvent_t;
 
@@ -130,6 +132,7 @@ typedef enum DeviceEventPayloadType {
     DEVICE_EVENT_PAYLOAD_TRACKBALL_DIR, /**< payload.trackball_dir is valid. */
     DEVICE_EVENT_PAYLOAD_TRACKBALL_XY,  /**< payload.trackball_xy is valid. */
     DEVICE_EVENT_PAYLOAD_SDCARD,        /**< payload.sdcard is valid. */
+    DEVICE_EVENT_PAYLOAD_TRACKBALL_CONTACT, /**< payload.trackball_contact is valid. */
 } DeviceEventPayloadType_t;
 
 /**
@@ -142,6 +145,7 @@ typedef union DeviceEventPayload {
     TrackballDir_t trackball_dir;   /**< Trackball direction payload. */
     TrackballXY_t trackball_xy;     /**< Trackball XY delta payload. */
     SDEvent_t sdcard;               /**< SD card payload. */
+    bool trackball_contact;        /**< Sustained finger contact, without a click. */
 } DeviceEventPayload_t;
 
 /**
@@ -241,6 +245,15 @@ typedef struct DeviceEvent {
         DeviceEvent event(TRACKBALL_EVENT);
         event.payload_type = DEVICE_EVENT_PAYLOAD_TRACKBALL_XY;
         event.payload.trackball_xy = value;
+        return event;
+    }
+
+    /** @brief Create a finger-contact transition without generating a click. */
+    static DeviceEvent trackballContact(bool contact)
+    {
+        DeviceEvent event(TRACKBALL_CONTACT_EVENT);
+        event.payload_type = DEVICE_EVENT_PAYLOAD_TRACKBALL_CONTACT;
+        event.payload.trackball_contact = contact;
         return event;
     }
 
