@@ -411,6 +411,9 @@ static const LilyGoKeyboardConfig keyboardConfig = {
         .shift_key_value = 0xFF,
         .backspace_value = 0x1D,
         .speaker_key_value = 0xFF,
+        .azerty_backspace_value = 0xFF,
+        .azerty_speaker_key_value = 0xFF,
+        .microphone_key_value = 0xFF,
     },
 };
 static cbuf _key_buf(32);

@@ -213,6 +213,9 @@ public:
     /** Return true when a physical key value is the configured speaker key. */
     bool isSpeakerKey(uint8_t k) const;
 
+    /** Return true when a physical key value is the configured microphone key. */
+    bool isMicrophoneKey(uint8_t k) const;
+
     /**
      * Translate a physical key value using the selected device keymap.
      * The layer and caps state are supplied by raw-event consumers because a

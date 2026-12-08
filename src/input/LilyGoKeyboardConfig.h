@@ -34,6 +34,29 @@ enum class ModifierKey : uint8_t {
 };
 
 /**
+ * @brief Optional physical-key value with an unconfigured default.
+ *
+ * This wrapper keeps ModifierKeyConfig aggregate initialization compatible
+ * with the original nine-field form on C++11 toolchains.  Omitted extension
+ * fields construct as 0xFF, while an explicitly supplied value (including
+ * zero) is preserved.
+ */
+struct ModifierKeyValue {
+    uint8_t value;
+
+    constexpr ModifierKeyValue() : value(0xFF) {}
+    constexpr ModifierKeyValue(uint8_t key) : value(key) {}
+
+    constexpr operator uint8_t() const { return value; }
+
+    ModifierKeyValue &operator=(uint8_t key)
+    {
+        value = key;
+        return *this;
+    }
+};
+
+/**
  * @brief Physical keyboard matrix and keymap configuration.
  */
 struct KeyboardLayoutConfig {
@@ -60,6 +83,33 @@ struct ModifierKeyConfig {
     uint8_t shift_key_value;     /**< Key value for ModifierKey::SHIFT. */
     uint8_t backspace_value;     /**< Key value used for Backspace. */
     uint8_t speaker_key_value;   /**< Key value used for the speaker key, or 0xFF when absent. */
+    ModifierKeyValue azerty_backspace_value; /**< Alternate Backspace key used by AZERTY, or 0xFF. */
+    ModifierKeyValue azerty_speaker_key_value; /**< Alternate Speaker key used by AZERTY, or 0xFF. */
+    ModifierKeyValue microphone_key_value; /**< Key value used for the microphone key, or 0xFF. */
+
+    /** Resolve AZERTY Backspace, falling back to the original mapping. */
+    constexpr bool isBackspaceKey(KeyboardLayoutType layout, uint8_t key) const
+    {
+        return layout == KeyboardLayoutType::AZERTY && azerty_backspace_value != 0xFF ?
+               key == azerty_backspace_value : key == backspace_value;
+    }
+
+    /** Resolve the speaker key for the active layout without shadowing Backspace. */
+    constexpr bool isSpeakerKey(KeyboardLayoutType layout, uint8_t key) const
+    {
+        return layout == KeyboardLayoutType::AZERTY ?
+               (isBackspaceKey(layout, key) ? false :
+                (azerty_speaker_key_value != 0xFF ?
+                 key == azerty_speaker_key_value :
+                 speaker_key_value != 0xFF && key == speaker_key_value)) :
+               speaker_key_value != 0xFF && key == speaker_key_value;
+    }
+
+    /** Return true when the configured microphone key matches. */
+    constexpr bool isMicrophoneKey(uint8_t key) const
+    {
+        return microphone_key_value != 0xFF && key == microphone_key_value;
+    }
 };
 
 /**

@@ -272,13 +272,17 @@ ModifierKey LilyGoKeyboard::getModifierKey(uint8_t k)
 
 bool LilyGoKeyboard::isBackspaceKey(uint8_t k) const
 {
-    return k == _config.modifiers.backspace_value;
+    return _config.modifiers.isBackspaceKey(_keyboardLayout, k);
 }
 
 bool LilyGoKeyboard::isSpeakerKey(uint8_t k) const
 {
-    return _config.modifiers.speaker_key_value != 0xFF &&
-           k == _config.modifiers.speaker_key_value;
+    return _config.modifiers.isSpeakerKey(_keyboardLayout, k);
+}
+
+bool LilyGoKeyboard::isMicrophoneKey(uint8_t k) const
+{
+    return _config.modifiers.isMicrophoneKey(k);
 }
 
 int LilyGoKeyboard::getKey(char *c)
@@ -422,7 +426,7 @@ int LilyGoKeyboard::handleSpecialKeys(uint8_t k, bool pressed, char *c)
     } else if (k == _config.modifiers.alt_key_value) {
         alt_key_pressed = pressed;
         return KB_NONE;
-    } else if (k == _config.modifiers.backspace_value) {
+    } else if (isBackspaceKey(k)) {
         if (pressed) {
             *c = '\b'; // Backspace character
             lastKeyVal = '\b';
