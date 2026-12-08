@@ -76,12 +76,17 @@ void step(lv_timer_t *)
     const int x = snake[0].x + direction_x, y = snake[0].y + direction_y;
     const bool grow = x == food_x && y == food_y;
     if (x < 0 || x >= COLS || y < 0 || y >= ROWS || occupied(x, y, length - (grow ? 0 : 1))) {
-        ended = true; running = false; render(); return;
+        ended = true; running = false;
+        hw_audio_beep(220, 180);
+        render(); return;
     }
     if (grow) ++length;
     for (int i = length - 1; i > 0; --i) snake[i] = snake[i - 1];
     snake[0] = {(int8_t)x, (int8_t)y};
-    if (grow) place_food();
+    if (grow) {
+        place_food();
+        hw_audio_beep(won ? 1200 : 880, won ? 160 : 60);
+    }
     render();
 }
 
