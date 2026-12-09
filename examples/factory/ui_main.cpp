@@ -142,6 +142,8 @@ static lv_obj_t *paw_launcher_cursor_line = NULL;
 static uint32_t paw_launcher_contact_start = 0;
 static constexpr uint32_t PAW_CURSOR_DELAY_MS = 400;
 static bool paw_launcher_wait_release = false;
+static int32_t paw_launcher_page_target = -1;
+static int32_t paw_launcher_focus_target = -1;
 static bool paw_launcher_setting_up_app = false;
 static bool paw_launcher_focusing = false;
 static void factory_paw_launcher_disable(void);
@@ -831,12 +833,35 @@ static bool factory_paw_launcher_switch_page(int8_t direction)
     lv_obj_t *tileview = lv_obj_get_parent(grid_tiles[grid_current_page]);
     if (!tileview) return false;
 
+    const int32_t focused = factory_paw_launcher_focused_index();
+    const uint32_t page_size = grid_cols * grid_rows;
+    if (!page_size) return false;
+    const uint32_t row = focused < 0 ? 0 : ((uint32_t)focused % page_size) / grid_cols;
+    const uint32_t page_start = (uint32_t)next_page * page_size;
+    int32_t target = -1;
+    uint32_t best_distance = grid_rows;
+    for (uint32_t offset = 0; offset < page_size && page_start + offset < app_count; ++offset) {
+        const uint32_t candidate = page_start + offset;
+        if (!factory_paw_launcher_button_available(candidate)) continue;
+        const uint32_t candidate_row = offset / grid_cols;
+        const uint32_t distance = candidate_row > row ? candidate_row - row : row - candidate_row;
+        if (target < 0 || distance < best_distance ||
+                (distance == best_distance && candidate_row == ((uint32_t)target - page_start) / grid_cols &&
+                 (direction < 0 ? candidate > (uint32_t)target : candidate < (uint32_t)target))) {
+            target = (int32_t)candidate;
+            best_distance = distance;
+        }
+    }
+    if (target < 0) return false;
+
     LILYGO_LOG_D("[Factory][PAW] t=%lu swipe=page %lu->%ld direction=%d", (unsigned long)millis(),
                  (unsigned long)grid_current_page, (long)next_page, direction);
     factory_paw_launcher_clear_motion();
     paw_launcher_wait_release = hw_pointer_contact();
 
     if (lv_obj_check_type(tileview, &lv_tileview_class)) {
+        paw_launcher_page_target = next_page;
+        paw_launcher_focus_target = target;
         lv_tileview_set_tile(tileview, grid_tiles[next_page], LV_ANIM_ON);
         return true;
     }
@@ -848,10 +873,7 @@ static bool factory_paw_launcher_switch_page(int8_t direction)
     lv_obj_remove_flag(grid_tiles[next_page], LV_OBJ_FLAG_HIDDEN);
     grid_current_page = (uint32_t)next_page;
     update_page_indicator();
-    const uint32_t first_index = grid_current_page * grid_cols * grid_rows;
-    if (grid_buttons && first_index < app_count && factory_paw_launcher_button_available(first_index)) {
-        lv_group_focus_obj(grid_buttons[first_index]);
-    }
+    lv_group_focus_obj(grid_buttons[target]);
     return true;
 }
 
@@ -1518,9 +1540,11 @@ static void build_grid_menu(lv_obj_t *parent)
             grid_current_page = idx;
             update_page_indicator();
 #if FACTORY_HAS_PAW_A350
-            const uint32_t first_index = grid_current_page * grid_cols * grid_rows;
-            if (grid_buttons && first_index < app_count && grid_buttons[first_index]) {
-                lv_group_focus_obj(grid_buttons[first_index]);
+            const int32_t target = paw_launcher_page_target == (int32_t)idx ? paw_launcher_focus_target :
+                                   (int32_t)(grid_current_page * grid_cols * grid_rows);
+            paw_launcher_page_target = paw_launcher_focus_target = -1;
+            if (target >= 0 && factory_paw_launcher_button_available((uint32_t)target)) {
+                lv_group_focus_obj(grid_buttons[target]);
             }
 #endif
         }
