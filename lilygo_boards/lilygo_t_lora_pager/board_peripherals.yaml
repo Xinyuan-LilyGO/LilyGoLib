@@ -1,0 +1,91 @@
+# Pin assignments follow the LilyGoLib T-LoRa-Pager variant.
+
+peripherals:
+  # AW9364 pulse input. Start with the backlight off.
+  - name: gpio_lcd_backlight
+    type: gpio
+    role: io
+    config:
+      pin: 42
+      mode: GPIO_MODE_OUTPUT
+      default_level: 0
+
+  - name: gpio_encoder_key
+    type: gpio
+    role: io
+    config:
+      pin: 7
+      mode: GPIO_MODE_INPUT
+      pull_up: true
+
+  - name: gpio_boot_key
+    type: gpio
+    role: io
+    config:
+      pin: 0
+      mode: GPIO_MODE_INPUT
+      pull_up: true
+
+  # XL9555 P01, mapped to virtual GPIO 49 + 1 for the ES8311 DAC PA control.
+  - name: gpio_speaker_amp
+    type: gpio
+    role: io
+    init_skip: true
+    config:
+      pin: 50
+      mode: GPIO_MODE_OUTPUT
+      default_level: 0
+
+  - name: i2c_master
+    type: i2c
+    role: master
+    config:
+      port: 0
+      pins:
+        sda: 3
+        scl: 2
+
+  - name: spi_shared
+    type: spi
+    role: master
+    init_skip: true  # The display or card takes the first reference after spi_cs_idle.
+    config:
+      spi_bus_config:
+        spi_port: SPI2_HOST
+        mosi_io_num: 34
+        miso_io_num: 33
+        sclk_io_num: 35
+        max_transfer_sz: 213120  # One 480 x 222 RGB565 frame
+
+  # Both directions share the ES8311 I2S controller and clock signals.
+  - name: i2s_audio_out
+    type: i2s
+    role: master
+    format: std-out
+    config:
+      port: 0
+      sample_rate_hz: 16000
+      mclk_multiple: 256
+      data_bit_width: 16
+      slot_mode: I2S_SLOT_MODE_STEREO
+      pins:
+        mclk: 10
+        bclk: 11
+        ws: 18
+        dout: 45
+
+  - name: i2s_audio_in
+    type: i2s
+    role: master
+    format: std-in
+    config:
+      port: 0
+      sample_rate_hz: 16000
+      mclk_multiple: 256
+      data_bit_width: 16
+      slot_mode: I2S_SLOT_MODE_STEREO
+      pins:
+        mclk: 10
+        bclk: 11
+        ws: 18
+        din: 17

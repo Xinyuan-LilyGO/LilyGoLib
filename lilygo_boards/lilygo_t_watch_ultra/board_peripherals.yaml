@@ -1,0 +1,78 @@
+# Pin assignments for LilyGO T-Watch-Ultra.
+
+peripherals:
+  - name: i2c_system
+    type: i2c
+    role: master
+    config:
+      port: 0
+      pins:
+        sda: 3
+        scl: 2
+
+  - name: spi_display
+    type: spi
+    role: master
+    config:
+      spi_bus_config:
+        spi_port: SPI3_HOST
+        data0_io_num: 38
+        data1_io_num: 39
+        data2_io_num: 42
+        data3_io_num: 45
+        sclk_io_num: 40
+        max_transfer_sz: 262152  # LilyGoDispQSPI's transfer limit
+
+  - name: gpio_display_te
+    type: gpio
+    role: io
+    config:
+      pin: 6
+      mode: GPIO_MODE_INPUT
+
+  - name: spi_shared
+    type: spi
+    role: master
+    init_skip: true
+    config:
+      spi_bus_config:
+        spi_port: SPI2_HOST
+        mosi_io_num: 34
+        miso_io_num: 33
+        sclk_io_num: 35
+
+  - name: i2s_audio_in
+    type: i2s
+    role: master
+    format: pdm-in
+    config:
+      port: 0
+      sample_rate_hz: 16000
+      data_bit_width: 16
+      slot_mode: I2S_SLOT_MODE_MONO
+      slot_mask: I2S_PDM_RX_LINE0_SLOT_LEFT
+      pins:
+        clk: 17
+        din: 18
+
+  - name: i2s_audio_out
+    type: i2s
+    role: master
+    format: std-out
+    config:
+      port: 1
+      sample_rate_hz: 16000
+      data_bit_width: 16
+      slot_mode: I2S_SLOT_MODE_STEREO
+      pins:
+        bclk: 9
+        ws: 10
+        dout: 11
+
+  - name: gpio_button_user
+    type: gpio
+    role: io
+    config:
+      pin: 0
+      mode: GPIO_MODE_INPUT
+      pull_up: true

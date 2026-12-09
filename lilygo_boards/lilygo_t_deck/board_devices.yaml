@@ -1,0 +1,179 @@
+# Devices Configuration for LilyGO T-Deck
+# Pin mapping and panel/touch/codec parameters aligned with LilyGoLib:
+#   - variants/lilygo_tdeck/pins_arduino.h
+#   - src/display/TDeckDisplayConfig.h
+#   - src/LilyGo_T_Deck.cpp
+
+devices:
+  # Board peripheral power enable (GPIO10 HIGH before accessing peripherals)
+  - name: board_power
+    type: gpio_ctrl
+    version: 1.0.0
+    config:
+      active_level: 1
+      default_level: 0
+    peripherals:
+      - gpio_name: gpio_board_power
+
+  # Display backlight (GPIO42 HIGH; 16-level pulse dimming can be driven in app code)
+  - name: lcd_backlight
+    type: gpio_ctrl
+    version: 1.0.0
+    depends_on: display_lcd
+    config:
+      active_level: 1
+      default_level: 0
+    peripherals:
+      - gpio_name: gpio_lcd_backlight
+
+  # ST7789 2.8" IPS LCD (320x240 landscape, SPI)
+  - name: display_lcd
+    chip: st7789
+    type: display_lcd
+    sub_type: spi
+    version: default
+    depends_on: board_power
+    config:
+      swap_xy: true
+      mirror_x: true
+      mirror_y: false
+      invert_color: true
+      x_max: 320
+      y_max: 240
+      need_reset: false
+      frame_format: RGB565_BE
+      io_spi_config:
+        cs_gpio_num: 12
+        dc_gpio_num: 11
+        spi_mode: 0
+        pclk_hz: 80000000
+        trans_queue_depth: 10
+        lcd_cmd_bits: 8
+        lcd_param_bits: 8
+      lcd_panel_config:
+        reset_gpio_num: -1
+        rgb_ele_order: LCD_RGB_ELEMENT_ORDER_RGB
+        data_endian: LCD_RGB_DATA_ENDIAN_BIG
+        bits_per_pixel: 16
+    peripherals:
+      - spi_name: spi_shared
+
+  # Wake the GT911 before BMGR probes I2C. The board has no touch reset GPIO.
+  - name: lcd_touch_wake
+    type: custom
+    init_skip: true
+    depends_on: board_power
+
+  # GT911 Capacitive Touch (I2C, 7-bit 0x5D / 0x14 -> 8-bit 0xBA / 0x28)
+  - name: lcd_touch
+    chip: gt911
+    type: lcd_touch
+    sub_type: i2c
+    version: default
+    depends_on: lcd_touch_wake
+    dependencies:
+      espressif/esp_lcd_touch_gt911: "*"
+    config:
+      io_i2c_config:
+        lcd_cmd_bits: 16
+        scl_speed_hz: 100000
+      touch_config:
+        # esp_lcd_touch mirrors before swapping. Mirroring raw X
+        # here matches the BSP's Y mirror in the 320x240 landscape.
+        x_max: 240
+        y_max: 320
+        int_gpio_num: 16
+        rst_gpio_num: -1
+        flags:
+          swap_xy: true
+          mirror_x: true
+          mirror_y: false
+    peripherals:
+      - i2c_name: i2c_master
+        i2c_addr: [0xBA, 0x28]
+
+  # ES7210 Microphone ADC (I2C 7-bit 0x40 -> 8-bit 0x80; MIC1 & MIC3 connected)
+  - name: audio_adc
+    chip: es7210
+    type: audio_codec
+    depends_on: board_power
+    config:
+      adc_enabled: true
+      sys_cfg:
+        no_mclk: false
+      adc_cfg:
+        label: [FL, NA, FR, NA]
+    peripherals:
+      - i2s_name: i2s_audio_in
+      - i2c_name: i2c_master
+        address: 0x80
+        frequency: 100000
+
+  # MicroSD card over shared SPI bus (CS=GPIO39)
+  - name: fs_sdcard
+    type: fs_fat
+    sub_type: spi
+    version: default
+    init_skip: true
+    depends_on: board_power
+    config:
+      mount_point: "/sd"
+      vfs_config:
+        format_if_mount_failed: false
+        max_files: 5
+        allocation_unit_size: 16384
+      sub_config:
+        cs_gpio_num: 39
+        frequency: SDMMC_FREQ_PROBING  # The board pre-init hook sets 800 kHz.
+    peripherals:
+      - spi_name: spi_shared
+
+  # Trackball switches (5-way active-low GPIO buttons)
+  - name: button_trackball_click
+    type: button
+    sub_type: gpio
+    version: default
+    config:
+      active_level: 0
+      enable_power_save: false
+      disable_pull: false
+      long_press_time: 2000
+      short_press_time: 100
+    peripherals:
+      - gpio_name: gpio_trackball_click
+
+  - name: button_trackball_up
+    type: button
+    sub_type: gpio
+    version: default
+    config:
+      active_level: 0
+    peripherals:
+      - gpio_name: gpio_trackball_up
+
+  - name: button_trackball_down
+    type: button
+    sub_type: gpio
+    version: default
+    config:
+      active_level: 0
+    peripherals:
+      - gpio_name: gpio_trackball_down
+
+  - name: button_trackball_left
+    type: button
+    sub_type: gpio
+    version: default
+    config:
+      active_level: 0
+    peripherals:
+      - gpio_name: gpio_trackball_left
+
+  - name: button_trackball_right
+    type: button
+    sub_type: gpio
+    version: default
+    config:
+      active_level: 0
+    peripherals:
+      - gpio_name: gpio_trackball_right

@@ -1,0 +1,5 @@
+board: lilygo_t_watch_2019
+chip: esp32
+version: 1.0.0
+description: "LilyGO T-Watch (2019) (ST7789, FT6236/FT6336 and optional MicroSD)"
+manufacturer: "LilyGO"

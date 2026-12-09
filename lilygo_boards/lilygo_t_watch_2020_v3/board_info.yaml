@@ -1,0 +1,5 @@
+board: lilygo_t_watch_2020_v3
+chip: esp32
+version: 1.0.0
+description: "LilyGO T-Watch-2020-V3 (ST7789 and FT6336)"
+manufacturer: "LilyGO"

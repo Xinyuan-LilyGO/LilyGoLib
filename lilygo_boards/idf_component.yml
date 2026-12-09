@@ -1,0 +1,19 @@
+version: "0.1.0"
+description: "ESP Board Manager definitions for 11 LilyGO boards covering the LilyGoLib series and the esp-claw T-Display-P4 and T-Display-S3 ports"
+url: "https://github.com/Xinyuan-LilyGO/LilyGoLib"
+repository: "https://github.com/Xinyuan-LilyGO/LilyGoLib.git"
+repository_info:
+  path: lilygo_boards
+issues: "https://github.com/Xinyuan-LilyGO/LilyGoLib/issues"
+license: MIT
+tags:
+  - esp_board_manager
+  - board_manager
+  - boards
+  - lilygo
+dependencies:
+  espressif/esp_board_manager:
+    version: ">=0.7.4"
+    require: public
+  idf:
+    version: ">=5.4"

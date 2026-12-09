@@ -1,0 +1,97 @@
+# Devices follow the LilyGoLib T-Embed-Plus BSP.
+
+devices:
+  - name: spi_cs_idle
+    type: custom
+
+  - name: board_power
+    type: gpio_ctrl
+    depends_on: spi_cs_idle
+    config:
+      active_level: 1
+      default_level: 0
+    peripherals:
+      - gpio_name: gpio_board_power
+
+  - name: display_lcd
+    chip: st7789
+    type: display_lcd
+    sub_type: spi
+    depends_on: board_power
+    config:
+      swap_xy: true
+      mirror_x: false
+      mirror_y: true
+      invert_color: true
+      x_max: 320
+      y_max: 170
+      frame_format: RGB565_BE
+      need_reset: false  # The BSP uses the panel power-on reset.
+      io_spi_config:
+        cs_gpio_num: 41
+        dc_gpio_num: 16
+        spi_mode: 0
+        pclk_hz: 40000000
+        trans_queue_depth: 10
+        lcd_cmd_bits: 8
+        lcd_param_bits: 8
+      lcd_panel_config:
+        reset_gpio_num: -1
+        rgb_ele_order: LCD_RGB_ELEMENT_ORDER_RGB
+        data_endian: LCD_RGB_DATA_ENDIAN_BIG
+        bits_per_pixel: 16
+    peripherals:
+      - spi_name: spi_shared
+
+  # GPIO control provides full brightness and off for the pulse-driven AW9364.
+  - name: lcd_backlight
+    type: gpio_ctrl
+    depends_on: display_lcd
+    config:
+      active_level: 1
+      default_level: 0
+    peripherals:
+      - gpio_name: gpio_lcd_backlight
+
+  - name: fs_sdcard
+    type: fs_fat
+    sub_type: spi
+    init_skip: true
+    depends_on: board_power
+    config:
+      mount_point: /sd
+      vfs_config:
+        format_if_mount_failed: false
+        max_files: 5
+        allocation_unit_size: 16384
+      sub_config:
+        cs_gpio_num: 13
+        frequency: SDMMC_FREQ_HIGHSPEED
+    peripherals:
+      - spi_name: spi_shared
+
+  - name: rotary_knob
+    type: knob
+    sub_type: gpio
+    config:
+      gpio_encoder_a: 4
+      gpio_encoder_b: 5
+      default_direction: 0
+      enable_power_save: false
+      use_rtc: false
+
+  - name: button_encoder
+    type: button
+    sub_type: gpio
+    config:
+      active_level: 0
+    peripherals:
+      - gpio_name: gpio_encoder_key
+
+  - name: button_user
+    type: button
+    sub_type: gpio
+    config:
+      active_level: 0
+    peripherals:
+      - gpio_name: gpio_user_key

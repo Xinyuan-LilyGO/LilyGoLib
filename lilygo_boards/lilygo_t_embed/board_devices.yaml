@@ -1,0 +1,121 @@
+# Devices Configuration for LilyGO T-Embed
+# Pin mapping and display/codec/input parameters aligned with LilyGoLib:
+#   - variants/lilygo_tembed/pins_arduino.h
+#   - src/LilyGo_T_Embed.cpp
+
+devices:
+  # Shared peripheral power rail enable (GPIO46 HIGH)
+  - name: board_power
+    type: gpio_ctrl
+    version: 1.0.0
+    config:
+      active_level: 1
+      default_level: 0
+    peripherals:
+      - gpio_name: gpio_board_power
+
+  # Display backlight (GPIO15 AW9364; HIGH enables full brightness)
+  - name: lcd_backlight
+    type: gpio_ctrl
+    version: 1.0.0
+    depends_on: display_lcd
+    config:
+      active_level: 1
+      default_level: 0
+    peripherals:
+      - gpio_name: gpio_lcd_backlight
+
+  # ST7789 1.9" IPS LCD (320x170 landscape, dedicated SPI2 bus)
+  # The board's panel factory applies the (0, 35) landscape offset.
+  - name: display_lcd
+    chip: st7789
+    type: display_lcd
+    sub_type: spi
+    version: default
+    config:
+      swap_xy: true
+      mirror_x: false
+      mirror_y: true
+      invert_color: true
+      x_max: 320
+      y_max: 170
+      need_reset: true
+      frame_format: RGB565_BE
+      io_spi_config:
+        cs_gpio_num: 10
+        dc_gpio_num: 13
+        spi_mode: 0
+        pclk_hz: 40000000
+        trans_queue_depth: 10
+        lcd_cmd_bits: 8
+        lcd_param_bits: 8
+      lcd_panel_config:
+        reset_gpio_num: 9
+        rgb_ele_order: LCD_RGB_ELEMENT_ORDER_RGB
+        data_endian: LCD_RGB_DATA_ENDIAN_BIG
+        bits_per_pixel: 16
+        flags:
+          reset_active_high: false
+    peripherals:
+      - spi_name: spi_display
+
+  # ES7210 Microphone ADC (I2C 7-bit 0x40 -> 8-bit 0x80; MIC1 & MIC2 connected)
+  - name: audio_adc
+    chip: es7210
+    type: audio_codec
+    depends_on: board_power
+    config:
+      adc_enabled: true
+      sys_cfg:
+        no_mclk: false
+      adc_cfg:
+        label: [FL, FR, NA, NA]
+    peripherals:
+      - i2s_name: i2s_audio_in
+      - i2c_name: i2c_master
+        address: 0x80
+        frequency: 100000
+
+  # MicroSD card on dedicated SPI3 bus (CS=GPIO39)
+  - name: fs_sdcard
+    type: fs_fat
+    sub_type: spi
+    version: default
+    init_skip: true
+    depends_on: board_power
+    config:
+      mount_point: "/sd"
+      vfs_config:
+        format_if_mount_failed: false
+        max_files: 5
+        allocation_unit_size: 16384
+      sub_config:
+        cs_gpio_num: 39
+        frequency: SDMMC_FREQ_HIGHSPEED  # 40000 kHz
+    peripherals:
+      - spi_name: spi_sdcard
+
+  # Rotary encoder (Phase A=GPIO2, Phase B=GPIO1)
+  - name: rotary_knob
+    type: knob
+    sub_type: gpio
+    config:
+      gpio_encoder_a: 2
+      gpio_encoder_b: 1
+      default_direction: 0
+      enable_power_save: false
+      use_rtc: false
+
+  # Rotary encoder center switch / BOOT button (GPIO0, active-low)
+  - name: button_encoder
+    type: button
+    sub_type: gpio
+    version: default
+    config:
+      active_level: 0
+      enable_power_save: false
+      disable_pull: false
+      long_press_time: 2000
+      short_press_time: 100
+    peripherals:
+      - gpio_name: gpio_encoder_key

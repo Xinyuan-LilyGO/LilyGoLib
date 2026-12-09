@@ -1,0 +1,136 @@
+# Peripherals Configuration for LilyGO T-Deck
+# Pin mapping aligned with variants/lilygo_tdeck/pins_arduino.h and docs/hardware/lilygo-t-deck.md
+
+peripherals:
+  # Peripheral power enable (BOARD_POWERON, must be HIGH before peripheral access)
+  - name: gpio_board_power
+    type: gpio
+    role: io
+    config:
+      pin: 10
+      mode: GPIO_MODE_OUTPUT
+      default_level: 1
+
+  # Keep the pulse-controlled backlight off until the LCD is initialized.
+  - name: gpio_lcd_backlight
+    type: gpio
+    role: io
+    config:
+      pin: 42
+      mode: GPIO_MODE_OUTPUT
+      default_level: 0
+
+  # Trackball switches (active-low; GPIO0 is also BOOT)
+  - name: gpio_trackball_click
+    type: gpio
+    role: io
+    config:
+      pin: 0
+      mode: GPIO_MODE_INPUT
+      pull_up: true
+      pull_down: false
+      intr_type: GPIO_INTR_DISABLE
+
+  - name: gpio_trackball_left
+    type: gpio
+    role: io
+    config:
+      pin: 1
+      mode: GPIO_MODE_INPUT
+      pull_up: true
+      pull_down: false
+      intr_type: GPIO_INTR_DISABLE
+
+  - name: gpio_trackball_right
+    type: gpio
+    role: io
+    config:
+      pin: 2
+      mode: GPIO_MODE_INPUT
+      pull_up: true
+      pull_down: false
+      intr_type: GPIO_INTR_DISABLE
+
+  - name: gpio_trackball_up
+    type: gpio
+    role: io
+    config:
+      pin: 3
+      mode: GPIO_MODE_INPUT
+      pull_up: true
+      pull_down: false
+      intr_type: GPIO_INTR_DISABLE
+
+  - name: gpio_trackball_down
+    type: gpio
+    role: io
+    config:
+      pin: 15
+      mode: GPIO_MODE_INPUT
+      pull_up: true
+      pull_down: false
+      intr_type: GPIO_INTR_DISABLE
+
+  # Shared I2C master (GT911 touch, ESP32-C3 keyboard slave, ES7210 mic ADC)
+  - name: i2c_master
+    type: i2c
+    role: master
+    config:
+      port: 0
+      pins:
+        sda: 18
+        scl: 8
+
+  # Shared SPI bus (ST7789 display CS=12, MicroSD CS=39, optional SX1262 LoRa CS=9)
+  # The board pre-init hook deselects all slaves and enables the MISO pull-up.
+  - name: spi_shared
+    type: spi
+    role: master
+    config:
+      spi_bus_config:
+        spi_port: SPI2_HOST
+        mosi_io_num: 41
+        miso_io_num: 38
+        sclk_io_num: 40
+        max_transfer_sz: 15360
+
+  # Microphone I2S input (ES7210)
+  - name: i2s_audio_in
+    type: i2s
+    role: master
+    format: tdm-in
+    config:
+      port: 1
+      sample_rate_hz: 16000
+      mclk_multiple: 256
+      data_bit_width: 16
+      slot_bit_width: I2S_SLOT_BIT_WIDTH_AUTO
+      slot_mode: I2S_SLOT_MODE_STEREO
+      ws_width: 0  # I2S_TDM_AUTO_WS_WIDTH, as in the LilyGoLib Philips TDM configuration
+      total_slot: 4
+      slot_mask: I2S_TDM_SLOT0 | I2S_TDM_SLOT1 | I2S_TDM_SLOT2 | I2S_TDM_SLOT3
+      pins:
+        mclk: 48
+        bclk: 47
+        ws: 21
+        dout: -1
+        din: 14
+
+  # Speaker I2S output (onboard I2S amplifier)
+  - name: i2s_audio_out
+    type: i2s
+    role: master
+    format: std-out
+    config:
+      port: 0
+      sample_rate_hz: 16000
+      mclk_multiple: 256
+      data_bit_width: 16
+      slot_bit_width: I2S_SLOT_BIT_WIDTH_AUTO
+      slot_mode: I2S_SLOT_MODE_STEREO
+      pins:
+        mclk: -1
+        bclk: 7
+        ws: 5
+        dout: 6
+        din: -1

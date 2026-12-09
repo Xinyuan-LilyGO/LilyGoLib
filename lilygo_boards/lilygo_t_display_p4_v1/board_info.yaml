@@ -1,0 +1,5 @@
+board: lilygo_t_display_p4_v1
+chip: esp32p4
+version: 1.0.0
+description: "LilyGO T-Display-P4 V1.0 Development Board"
+manufacturer: "LilyGO"
