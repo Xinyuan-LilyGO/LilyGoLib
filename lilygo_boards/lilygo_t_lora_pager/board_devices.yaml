@@ -1,0 +1,142 @@
+# Devices follow the LilyGoLib T-LoRa-Pager BSP. T-Vibe-Pager omits the LoRa module.
+
+devices:
+  - name: spi_cs_idle
+    type: custom
+
+  # XL9555 at 7-bit 0x20. P10/P11/P12/P13/P14 are bits 8/9/10/11/12.
+  # P01 starts low and the DAC controls it. The other listed outputs start high.
+  # P12 is active-low card detect. P13 (SD pull-up control) stays an input.
+  - name: gpio_expander_xl9555
+    chip: xl9555
+    type: gpio_expander
+    depends_on: spi_cs_idle
+    dependencies:
+      espressif/esp_io_expander_tca95xx_16bit: "^2.0.2"
+    config:
+      max_pins: 16
+      gpio_mapping:
+        enabled: true
+        start_io_num: 49
+      output_io_mask: [0, 1, 2, 3, 4, 5, 7, 8, 9, 12]
+      output_io_level_mask: [1, 0, 1, 1, 1, 1, 1, 1, 1, 1]
+      input_io_mask: [10, 11]
+    peripherals:
+      - i2c_name: i2c_master
+        i2c_addr: [0x40]
+
+  - name: display_lcd
+    chip: st7796
+    type: display_lcd
+    sub_type: spi
+    depends_on: gpio_expander_xl9555
+    dependencies:
+      espressif/esp_lcd_st7796: "^1.5.0"
+    config:
+      swap_xy: true
+      mirror_x: true
+      mirror_y: true
+      invert_color: true
+      x_max: 480
+      y_max: 222
+      frame_format: RGB565_BE
+      need_reset: true
+      io_spi_config:
+        cs_gpio_num: 38
+        dc_gpio_num: 37
+        spi_mode: 0
+        pclk_hz: 80000000
+        trans_queue_depth: 10
+        lcd_cmd_bits: 8
+        lcd_param_bits: 8
+      lcd_panel_config:
+        reset_gpio_num: -1  # XL9555 P06 is NC. The panel uses software reset.
+        rgb_ele_order: LCD_RGB_ELEMENT_ORDER_BGR
+        data_endian: LCD_RGB_DATA_ENDIAN_BIG
+        bits_per_pixel: 16
+    peripherals:
+      - spi_name: spi_shared
+
+  - name: lcd_backlight
+    type: gpio_ctrl
+    depends_on: display_lcd
+    config:
+      active_level: 1
+      default_level: 0
+    peripherals:
+      - gpio_name: gpio_lcd_backlight
+
+  - name: audio_dac
+    chip: es8311
+    type: audio_codec
+    depends_on: gpio_expander_xl9555
+    config:
+      dac_enabled: true
+      sys_cfg:
+        no_mclk: false
+    peripherals:
+      - i2s_name: i2s_audio_out
+      - i2c_name: i2c_master
+        address: 0x30
+        frequency: 100000
+      - pa_name: gpio_speaker_amp
+        active_level: 1
+
+  - name: audio_adc
+    chip: es8311
+    type: audio_codec
+    depends_on: gpio_expander_xl9555
+    config:
+      adc_enabled: true
+      sys_cfg:
+        no_mclk: false
+      adc_cfg:
+        label: [FC]
+    peripherals:
+      - i2s_name: i2s_audio_in
+      - i2c_name: i2c_master
+        address: 0x30
+        frequency: 100000
+
+  - name: fs_sdcard
+    type: fs_fat
+    sub_type: spi
+    init_skip: true
+    depends_on: gpio_expander_xl9555
+    config:
+      mount_point: /sd
+      vfs_config:
+        format_if_mount_failed: false
+        max_files: 5
+        allocation_unit_size: 16384
+      sub_config:
+        cs_gpio_num: 21
+        frequency: SDMMC_FREQ_HIGHSPEED
+    peripherals:
+      - spi_name: spi_shared
+
+  - name: rotary_knob
+    type: knob
+    sub_type: gpio
+    config:
+      gpio_encoder_a: 40
+      gpio_encoder_b: 41
+      default_direction: 0
+      enable_power_save: false
+      use_rtc: false
+
+  - name: button_encoder
+    type: button
+    sub_type: gpio
+    config:
+      active_level: 0
+    peripherals:
+      - gpio_name: gpio_encoder_key
+
+  - name: button_boot
+    type: button
+    sub_type: gpio
+    config:
+      active_level: 0
+    peripherals:
+      - gpio_name: gpio_boot_key

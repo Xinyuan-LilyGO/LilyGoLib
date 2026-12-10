@@ -1,0 +1,5 @@
+board: lilygo_t_lora_pager
+chip: esp32s3
+version: 1.0.0
+description: "LilyGO T-LoRa-Pager and T-Vibe-Pager (ST7796 480x222, ES8311, MicroSD)"
+manufacturer: "LilyGO"

@@ -1,0 +1,61 @@
+# Pin assignments for LilyGO T-Watch (2019).
+
+peripherals:
+  - name: i2c_system
+    type: i2c
+    role: master
+    config:
+      port: 0
+      pins:
+        sda: 21
+        scl: 22
+
+  - name: i2c_touch
+    type: i2c
+    role: master
+    config:
+      port: 1
+      pins:
+        sda: 23
+        scl: 32
+
+  - name: spi_display
+    type: spi
+    role: master
+    config:
+      spi_bus_config:
+        spi_port: SPI3_HOST
+        mosi_io_num: 19
+        miso_io_num: -1
+        sclk_io_num: 18
+        max_transfer_sz: 38400  # 80 rows of RGB565
+
+  - name: ledc_backlight
+    type: ledc
+    config:
+      gpio_num: 12
+      channel: LEDC_CHANNEL_3
+      timer_sel: LEDC_TIMER_1
+      freq_hz: 1000
+      duty: 0
+      duty_resolution: LEDC_TIMER_8_BIT
+      speed_mode: LEDC_LOW_SPEED_MODE
+
+  - name: spi_sdcard
+    type: spi
+    role: master
+    init_skip: true
+    config:
+      spi_bus_config:
+        spi_port: SPI2_HOST
+        mosi_io_num: 15
+        miso_io_num: 2
+        sclk_io_num: 14
+
+  - name: gpio_button_user
+    type: gpio
+    role: io
+    config:
+      pin: 36
+      mode: GPIO_MODE_INPUT
+      pull_up: false

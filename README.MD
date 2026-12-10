@@ -98,3 +98,8 @@
 Open **[LilyGo Flash Lab](https://xinyuan-lilygo.github.io/LilyGoLib/web-flasher/)** to write the available factory firmware directly from desktop Chrome or Edge. Connect your device with a USB data cable, select the matching board and radio variant, and follow its download-mode guide. No separate flashing application or Python installation is required. 
 
 For connection, flashing, and restart instructions, see the [firmware guide](./firmware/README.md#lilygo-flash-lab) or [中文说明](./firmware/README_CN.MD#lilygo-flash-lab).
+
+### `6` ESP-IDF / ESP Board Manager
+
+The ESP Board Manager pack provides board definitions for supported LilyGO boards.
+See the [board list and setup instructions](./lilygo_boards/README.md) ([中文](./lilygo_boards/README_CN.md)).

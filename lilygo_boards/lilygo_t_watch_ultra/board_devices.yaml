@@ -1,0 +1,115 @@
+# Devices for LilyGO T-Watch-Ultra.
+
+devices:
+  - name: board_power
+    chip: axp2101
+    type: custom
+    config:
+      i2c_addr: 0x34  # 7-bit address for the ESP-IDF I2C API
+    peripherals:
+      - name: i2c_system
+
+  - name: gpio_expander_xl9555
+    chip: xl9555
+    type: gpio_expander
+    depends_on: board_power
+    dependencies:
+      espressif/esp_io_expander_tca95xx_16bit: "^2.0.2"
+    config:
+      max_pins: 16
+      output_io_mask: [6, 7, 8]  # P06 haptics enable, P07 display enable, P10 touch reset
+      output_io_level_mask: [1, 1, 1]
+      input_io_mask: [10]  # P12: active-low MicroSD detect
+    peripherals:
+      - i2c_name: i2c_system
+        i2c_addr: [0x40]  # 7-bit 0x20
+
+  - name: display_lcd
+    chip: co5300
+    type: display_lcd
+    sub_type: spi
+    depends_on: gpio_expander_xl9555
+    dependencies:
+      espressif/esp_lcd_co5300: "^2.2.0"
+    config:
+      x_max: 410
+      y_max: 502
+      frame_format: RGB565_BE
+      need_reset: false  # LilyGoWatchUltra.cpp uses the panel power-on reset.
+      io_spi_config:
+        cs_gpio_num: 41
+        dc_gpio_num: -1
+        spi_mode: 0
+        pclk_hz: 80000000
+        trans_queue_depth: 17
+        lcd_cmd_bits: 32
+        lcd_param_bits: 8
+        flags:
+          quad_mode: true
+      lcd_panel_config:
+        reset_gpio_num: -1
+        rgb_ele_order: LCD_RGB_ELEMENT_ORDER_RGB
+        data_endian: LCD_RGB_DATA_ENDIAN_BIG
+        bits_per_pixel: 16
+    peripherals:
+      - spi_name: spi_display
+
+  - name: touch_reset
+    type: custom
+    depends_on: gpio_expander_xl9555
+
+  - name: lcd_touch
+    chip: cst9217
+    type: lcd_touch
+    sub_type: i2c
+    depends_on: touch_reset
+    dependencies:
+      78/esp_lcd_touch_cst92xx: "==0.1.0"
+    config:
+      io_i2c_config:
+        lcd_cmd_bits: 8
+        lcd_param_bits: 8
+        scl_speed_hz: 400000
+        flags:
+          disable_control_phase: true
+      touch_config:
+        x_max: 410
+        y_max: 502
+        rst_gpio_num: -1
+        int_gpio_num: 12
+        levels:
+          reset: 0
+          interrupt: 0
+        flags:
+          mirror_x: false
+          mirror_y: false
+          swap_xy: false
+    peripherals:
+      - i2c_name: i2c_system
+        i2c_addr: [0x34]  # 7-bit 0x1A on the Ultra
+
+  - name: fs_sdcard
+    type: fs_fat
+    sub_type: spi
+    init_skip: true
+    depends_on: gpio_expander_xl9555
+    config:
+      mount_point: /sd
+      vfs_config:
+        format_if_mount_failed: false
+        max_files: 5
+        allocation_unit_size: 16384
+      sub_config:
+        cs_gpio_num: 21
+        frequency: SDMMC_FREQ_PROBING  # setup_device.c sets the BSP's 4 MHz limit
+    peripherals:
+      - spi_name: spi_shared
+
+  - name: button_user
+    type: button
+    sub_type: gpio
+    config:
+      active_level: 0
+      disable_pull: false
+    peripherals:
+      - gpio_name: gpio_button_user

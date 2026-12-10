@@ -1,0 +1,5 @@
+board: lilygo_t_watch_ultra
+chip: esp32s3
+version: 1.0.0
+description: "LilyGO T-Watch-Ultra (CO5300 AMOLED and CST9217)"
+manufacturer: "LilyGO"
