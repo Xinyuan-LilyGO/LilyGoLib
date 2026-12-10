@@ -15,6 +15,9 @@
 #include "hal_interface.h"
 #include <WiFi.h>
 #include "event_define.h"
+#if defined(ARDUINO_T_VIBE_PAGER)
+#include "pager/PagerVoice.h"
+#endif
 #if defined(LILYGO_SCREEN_CAPTURE_ENABLED) && LILYGO_SCREEN_CAPTURE_ENABLED
 #include "screen_web_server.h"
 #endif
@@ -117,6 +120,9 @@ void WiFiGotIP(arduino_event_t *event)
 
 void setup()
 {
+#if defined(ARDUINO_T_VIBE_PAGER)
+    PagerVoice::configureTlsMemory();
+#endif
     setCpuFrequencyMhz(240);
 
     Serial.begin(115200);

@@ -521,6 +521,9 @@ public:
 /**
  * @brief Audio output adapter for the shared EspCodec output path.
  */
+#if defined(ARDUINO_T_VIBE_PAGER)
+extern "C" void pagerVoiceOutputOpened() __attribute__((weak));
+#endif
 class AudioOutputCodecDev : public AudioOutputIf
 {
 private:
@@ -574,6 +577,9 @@ public:
     bool open(uint8_t bits, uint8_t channels, uint32_t sample_rate) override
     {
         int ret = codec->open(bits, channels, sample_rate);
+#if defined(ARDUINO_T_VIBE_PAGER)
+        if (ret == ESP_CODEC_DEV_OK && pagerVoiceOutputOpened) pagerVoiceOutputOpened();
+#endif
         if (_mute_callback && ret == ESP_CODEC_DEV_OK) {
             _mute_callback(true);
         }

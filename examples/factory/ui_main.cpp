@@ -10,6 +10,10 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
+#if defined(ARDUINO_T_VIBE_PAGER)
+#include "pager/PagerImages.h"
+#include "pager/PagerVoice.h"
+#endif
 #if FACTORY_HAS_PAW_A350
 #include "ui_paw_launcher_input.h"
 #endif
@@ -84,7 +88,11 @@ LV_FONT_DECLARE(font_alibaba_100);
 
 #define DEVICE_CAN_SLEEP                (LV_OBJ_FLAG_USER_1)
 #define SCREEN_TIMEOUT 10000
+#if defined(ARDUINO_T_VIBE_PAGER)
+#define GRID_MAX_APPS  (48 + 9)
+#else
 #define GRID_MAX_APPS  48
+#endif
 /* Discard encoder input while the lock-screen transition settles. */
 #define LOCKSCREEN_ENCODER_DRAIN_MS 300
 
@@ -1043,6 +1051,10 @@ void ui_factory_paw_launcher_refresh(void)
 
 void menu_show()
 {
+#if defined(ARDUINO_T_VIBE_PAGER)
+    ui_ws2812_app_exit();
+    PagerVoice::menuVisible();
+#endif
 #if FACTORY_HAS_PAW_A350
     factory_launcher_visible = true;
 #endif
@@ -2873,6 +2885,24 @@ void setupGui()
     const char *sensorName = hw_get_sensor_type() == SENSOR_TYPE_IMU ? "IMU" : "Accel";
     register_app(sensorName, &img_gyroscope, &ui_sensor_main);
 #endif
+#if defined(ARDUINO_T_VIBE_PAGER)
+    extern app_t ui_snake_main;
+    extern app_t ui_maze_main;
+    extern app_t ui_poker_main;
+    extern app_t ui_piano_main;
+    extern app_t ui_tetris_main, ui_sokoban_main, ui_dino_main, ui_racing_main;
+    extern app_t ui_xiaozhi_main;
+    register_app("Snake", &pager_snake_icon, &ui_snake_main);
+    register_app("Maze", &pager_maze_icon, &ui_maze_main);
+    register_app("PokerS3", &pager_poker_icon, &ui_poker_main);
+    register_app("Piano", &pager_piano_icon, &ui_piano_main);
+    register_app("Xiaozhi", &pager_xiaozhi_icon, &ui_xiaozhi_main);
+    register_app("Tetris", &pager_tetris_icon, &ui_tetris_main);
+    register_app("Sokoban", &pager_sokoban_icon, &ui_sokoban_main);
+    register_app("Dino Run", &pager_dino_icon, &ui_dino_main);
+    register_app("Pixel Racing", &pager_racing_icon, &ui_racing_main);
+#endif
+
     /* ── Build the grid menu ── */
     build_grid_menu(menu_panel);
 

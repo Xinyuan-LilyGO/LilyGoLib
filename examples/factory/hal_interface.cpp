@@ -9,6 +9,9 @@
  */
 #include <LilyGoLog.h>
 #include "hal_interface.h"
+#if defined(ARDUINO_T_VIBE_PAGER)
+#include "pager/PagerVoice.h"
+#endif
 #include <math.h>
 #include <time.h>
 #include <stdlib.h>
@@ -3752,6 +3755,9 @@ bool hw_adapter_is_connected()
 void hw_sleep()
 {
 #ifdef ARDUINO
+#if defined(ARDUINO_T_VIBE_PAGER)
+    PagerVoice::suspendForSleep();
+#endif
 #if !defined(EXCLUDE_T_EMBED_LED)
     ui_t_embed_ws2812_suspend();
 #endif
@@ -3770,6 +3776,9 @@ void hw_sleep()
     }
     instance.decrementBrightness(0, 5, false);
     instance.sleep();
+#if defined(ARDUINO_T_VIBE_PAGER)
+    PagerVoice::resumeFromSleep();
+#endif
 #endif
 }
 
