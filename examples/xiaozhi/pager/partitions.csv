@@ -1,0 +1,7 @@
+# T-Vibe Pager Factory with voice models and Chinese font. Keep NVS and FFat at their existing addresses.
+# Name,    Type, SubType, Offset,   Size
+nvs,       data, nvs,     0x9000,   0x5000
+otadata,   data, ota,     0xe000,   0x2000
+factory,   app,  factory, 0x10000,  0x800000
+ffat,      data, fat,     0x810000, 0x7e0000
+coredump,  data, coredump,0xff0000, 0x10000

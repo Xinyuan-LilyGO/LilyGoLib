@@ -34,5 +34,6 @@
     "sleep/WakeUpFromBootButton/WakeUpFromBootButton.ino",
     "sleep/WakeUpFromPowerButton/WakeUpFromPowerButton.ino",
     "sleep/WakeUpFromTimer/WakeUpFromTimer.ino",
-    "sleep/WakeUpFromTouchPanel/WakeUpFromTouchPanel.ino"
+    "sleep/WakeUpFromTouchPanel/WakeUpFromTouchPanel.ino",
+    "xiaozhi/xiaozhi.ino"
 ]
