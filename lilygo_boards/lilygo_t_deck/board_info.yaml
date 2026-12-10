@@ -1,0 +1,5 @@
+board: lilygo_t_deck
+chip: esp32s3
+version: 1.0.0
+description: "LilyGO T-Deck Development Board (ESP32-S3, ST7789 320x240, GT911 touch, ES7210, MicroSD, Trackball)"
+manufacturer: "LilyGO"

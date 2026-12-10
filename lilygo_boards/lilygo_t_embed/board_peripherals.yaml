@@ -1,0 +1,107 @@
+# Peripherals Configuration for LilyGO T-Embed
+# Pin mapping aligned with variants/lilygo_tembed/pins_arduino.h and docs/hardware/lilygo-t-embed.md
+
+peripherals:
+  # Shared peripheral power enable (GPIO46 HIGH enables ES7210, MAX98357A, APA102, MicroSD)
+  - name: gpio_board_power
+    type: gpio
+    role: io
+    config:
+      pin: 46
+      mode: GPIO_MODE_OUTPUT
+      default_level: 1
+
+  # Keep the AW9364 backlight off until the LCD is initialized.
+  - name: gpio_lcd_backlight
+    type: gpio
+    role: io
+    config:
+      pin: 15
+      mode: GPIO_MODE_OUTPUT
+      default_level: 0
+
+  # Rotary encoder center switch / BOOT button (GPIO0, active-low)
+  - name: gpio_encoder_key
+    type: gpio
+    role: io
+    config:
+      pin: 0
+      mode: GPIO_MODE_INPUT
+      pull_up: true
+      pull_down: false
+      intr_type: GPIO_INTR_DISABLE
+
+  # Shared I2C master (ES7210 mic ADC, optional SI473x radio shield)
+  - name: i2c_master
+    type: i2c
+    role: master
+    config:
+      port: 0
+      pins:
+        sda: 18
+        scl: 8
+
+  # Dedicated SPI2 bus for ST7789 display (separate from MicroSD SPI bus)
+  - name: spi_display
+    type: spi
+    role: master
+    config:
+      spi_bus_config:
+        spi_port: SPI2_HOST
+        mosi_io_num: 11
+        miso_io_num: -1
+        sclk_io_num: 12
+        max_transfer_sz: 10880
+
+  # Dedicated SPI3 bus for MicroSD card
+  - name: spi_sdcard
+    type: spi
+    role: master
+    config:
+      spi_bus_config:
+        spi_port: SPI3_HOST
+        mosi_io_num: 41
+        miso_io_num: 38
+        sclk_io_num: 40
+        max_transfer_sz: 16384
+
+  # Microphone I2S input (ES7210)
+  - name: i2s_audio_in
+    type: i2s
+    role: master
+    format: tdm-in
+    config:
+      port: 1
+      sample_rate_hz: 16000
+      mclk_multiple: 256
+      data_bit_width: 16
+      slot_bit_width: I2S_SLOT_BIT_WIDTH_AUTO
+      slot_mode: I2S_SLOT_MODE_STEREO
+      ws_width: 0  # I2S_TDM_AUTO_WS_WIDTH, as in the LilyGoLib Philips TDM configuration
+      total_slot: 4
+      slot_mask: I2S_TDM_SLOT0 | I2S_TDM_SLOT1 | I2S_TDM_SLOT2 | I2S_TDM_SLOT3
+      pins:
+        mclk: 48
+        bclk: 47
+        ws: 21
+        dout: -1
+        din: 14
+
+  # Speaker I2S output (MAX98357A amplifier)
+  - name: i2s_audio_out
+    type: i2s
+    role: master
+    format: std-out
+    config:
+      port: 0
+      sample_rate_hz: 16000
+      mclk_multiple: 256
+      data_bit_width: 16
+      slot_bit_width: I2S_SLOT_BIT_WIDTH_AUTO
+      slot_mode: I2S_SLOT_MODE_STEREO
+      pins:
+        mclk: -1
+        bclk: 7
+        ws: 5
+        dout: 6
+        din: -1

@@ -1,0 +1,5 @@
+board: lilygo_t_embed_plus
+chip: esp32s3
+version: 1.0.0
+description: "LilyGO T-Embed-Plus (ST7789 320x170, PDM microphone, MAX98357A, MicroSD)"
+manufacturer: "LilyGO"

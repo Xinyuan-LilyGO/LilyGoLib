@@ -1,0 +1,5 @@
+board: lilygo_t_watch_s3
+chip: esp32s3
+version: 1.0.0
+description: "LilyGO T-Watch-S3 / T-Watch-S3-Plus (ST7789V3 and FT6336U)"
+manufacturer: "LilyGO"

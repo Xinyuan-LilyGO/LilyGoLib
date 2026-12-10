@@ -1,0 +1,5 @@
+board: lilygo_t_embed
+chip: esp32s3
+version: 1.0.0
+description: "LilyGO T-Embed Development Board (ESP32-S3, ST7789 320x170, Rotary Encoder, ES7210, MAX98357A, MicroSD)"
+manufacturer: "LilyGO"
