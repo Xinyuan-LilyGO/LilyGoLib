@@ -371,6 +371,13 @@ void ui_t_embed_ws2812_set_status_color(uint8_t red, uint8_t green, uint8_t blue
 void ui_t_embed_ws2812_clear_status_color(void);
 #endif
 
+#if defined(ARDUINO_T_VIBE_PAGER)
+// The foreground page draws one logical row, mirrored onto the two Pager strips.
+using UiPagerLedFrame = void (*)(uint32_t *pixels, unsigned count, uint32_t now);
+void ui_ws2812_app_enter(UiPagerLedFrame render);
+void ui_ws2812_app_exit(void);
+#endif
+
 #ifndef M_PI
 #define M_PI		3.14159265358979323846
 #endif

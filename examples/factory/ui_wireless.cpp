@@ -7,6 +7,9 @@
  * 
  */
 #include "ui_define.h"
+#if defined(ARDUINO_T_VIBE_PAGER)
+#include "pager/PagerVoice.h"
+#endif
 
 #include <algorithm>
 
@@ -981,6 +984,12 @@ static void back_event_handler(lv_event_t *e)
     wifi_enabled = false;
 
     hide_keyboard();
+#if defined(ARDUINO_T_VIBE_PAGER)
+    if (PagerVoice::ownsWifiPage()) {
+        PagerVoice::returnFromWifi();
+        return;
+    }
+#endif
     menu_show();
 }
 

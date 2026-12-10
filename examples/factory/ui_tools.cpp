@@ -8,6 +8,9 @@
  * Shared responsive page, theme, input and power-transition helpers.
  */
 #include "ui_define.h"
+#if defined(ARDUINO_T_VIBE_PAGER)
+#include "pager/PagerVoice.h"
+#endif
 #include <math.h>
 
 #define UI_CARD_WIDGET_VALUE_LAYOUT LV_OBJ_FLAG_USER_2
@@ -1080,6 +1083,9 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
 
     if (back_cb) {
         lv_obj_add_event_cb(back_btn, back_cb, LV_EVENT_CLICKED, NULL);
+#if defined(ARDUINO_T_VIBE_PAGER)
+        PagerVoice::pageBackButton(back_btn);
+#endif
     }
     lv_obj_add_flag(back_btn, static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_SCROLL_ON_FOCUS | LV_OBJ_FLAG_EVENT_BUBBLE));
 

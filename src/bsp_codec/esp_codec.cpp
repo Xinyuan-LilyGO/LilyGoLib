@@ -388,6 +388,13 @@ bool EspCodec::readRegister(uint8_t reg, uint8_t &value)
     return true;
 }
 
+#if defined(ARDUINO_T_VIBE_PAGER)
+// Factory can temporarily lend its background wake-word stream to another audio app.
+extern "C" void pagerVoiceCodecBegin() __attribute__((weak));
+extern "C" void pagerVoiceCodecEnd(bool open, int bits, int channels, int rate) __attribute__((weak));
+extern "C" void pagerVoiceInputSamples(const uint8_t *, size_t) __attribute__((weak));
+#endif
+
 int EspCodec::open(uint8_t bits_per_sample, uint8_t channel, uint32_t sample_rate)
 {
     esp_codec_dev_sample_info_t fs = {
@@ -396,19 +403,31 @@ int EspCodec::open(uint8_t bits_per_sample, uint8_t channel, uint32_t sample_rat
         .channel_mask = 0,
         .sample_rate = sample_rate
     };
+#if defined(ARDUINO_T_VIBE_PAGER)
+    if (pagerVoiceCodecBegin) pagerVoiceCodecBegin();
+#endif
     int rlst =  esp_codec_dev_open(codec_dev, &fs);
     if (rlst == 0 && paPinCb) {
         paPinCb(true, paPinUserData);
     }
+#if defined(ARDUINO_T_VIBE_PAGER)
+    if (pagerVoiceCodecEnd) pagerVoiceCodecEnd(rlst == ESP_CODEC_DEV_OK, bits_per_sample, channel, sample_rate);
+#endif
     return rlst;
 }
 
 void EspCodec::close()
 {
+#if defined(ARDUINO_T_VIBE_PAGER)
+    if (pagerVoiceCodecBegin) pagerVoiceCodecBegin();
+#endif
     esp_codec_dev_close(codec_dev);
     if (paPinCb) {
         paPinCb(false, paPinUserData);
     }
+#if defined(ARDUINO_T_VIBE_PAGER)
+    if (pagerVoiceCodecEnd) pagerVoiceCodecEnd(false, 0, 0, 0);
+#endif
 }
 
 int EspCodec::write(uint8_t *buffer, size_t size)
@@ -420,6 +439,9 @@ int EspCodec::read(uint8_t *buffer, size_t size)
 {
     int ret = esp_codec_dev_read(codec_dev, buffer, size);
     if (ret == ESP_CODEC_DEV_OK) {
+#if defined(ARDUINO_T_VIBE_PAGER)
+        if (pagerVoiceInputSamples) pagerVoiceInputSamples(buffer, size);
+#endif
         return size;
     }
     return 0;
