@@ -12,6 +12,7 @@
 #include <LV_Helper.h>
 #include <WiFi.h>
 #include <esp_sntp.h>
+#include <esp_heap_caps.h>
 #include "hal_interface.h"
 #include <WiFi.h>
 #include "event_define.h"
@@ -83,7 +84,7 @@ static void startDeferredBhi260Init()
 
     BaseType_t res = xTaskCreate(deferredBhi260InitTask,
                                  "bhi260/init",
-                                 10 * 1024,
+                                 4 * 1024,
                                  NULL,
                                  2,
                                  &bhi260InitTaskHandle);
@@ -120,6 +121,10 @@ void setup()
     setCpuFrequencyMhz(240);
 
     Serial.begin(115200);
+    LILYGO_LOG_I("Factory setup heap internal=%u largest=%u psram=%u",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 
     xSemaphore = xSemaphoreCreateRecursiveMutex();
     if (xSemaphore == NULL) {

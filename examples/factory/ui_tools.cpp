@@ -320,6 +320,18 @@ static lv_indev_type_t ui_event_indev_type(lv_event_t *e)
     return indev ? lv_indev_get_type(indev) : LV_INDEV_TYPE_NONE;
 }
 
+#if defined(ARDUINO_T_LORA_PAGER)
+static void ui_app_page_keyboard_enter_guard_cb(lv_event_t *e)
+{
+    /* Keep the back button in the focus group for the encoder. Only suppress
+     * the physical keyboard's Enter activation on pages that use the keyboard
+     * for application input, such as BLE HID. */
+    if (ui_event_indev_type(e) == LV_INDEV_TYPE_KEYPAD) {
+        lv_event_stop_processing(e);
+    }
+}
+#endif
+
 static void ui_slider_unlock_parent_scroll(void)
 {
     for (uint8_t i = 0; i < ui_slider_scroll_lock_count; ++i) {
@@ -1014,7 +1026,8 @@ bool is_screen_small()
  *  New card-style UI components
  * ============================================================ */
 
-lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t back_cb)
+lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t back_cb,
+                             bool enable_keyboard_back_navigation)
 {
     ui_styles_init();
 
@@ -1078,6 +1091,15 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
     lv_obj_center(back_label);
     lv_obj_add_event_cb(back_btn, ui_back_button_visual_cb, LV_EVENT_ALL, back_label);
 
+#if defined(ARDUINO_T_LORA_PAGER)
+    if (!enable_keyboard_back_navigation) {
+        /* Register before the page callback so keyboard Enter is consumed
+         * before it can invoke the back action. */
+        lv_obj_add_event_cb(back_btn, ui_app_page_keyboard_enter_guard_cb,
+                            LV_EVENT_CLICKED, NULL);
+    }
+#endif
+
     if (back_cb) {
         lv_obj_add_event_cb(back_btn, back_cb, LV_EVENT_CLICKED, NULL);
     }
@@ -1131,7 +1153,7 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
         ui_app_page_enable_nav_auto_hide(content, 3000);
     }
 #if defined(ARDUINO_T_LORA_PAGER)
-    if (back_cb) {
+    if (back_cb && enable_keyboard_back_navigation) {
         ui_app_page_enable_keyboard_navigation(page, back_btn);
     }
 #endif

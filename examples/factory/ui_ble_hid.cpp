@@ -12,7 +12,7 @@
 #include "ble_hid_helper.h"
 #include "ui_define.h"
 
-#if !defined(EXCLUDE_BLE_HID)
+#if defined(PLATFORMIO) && !defined(EXCLUDE_BLE_HID)
 
 static constexpr int32_t BLE_HID_SENS_MIN = 1;
 static constexpr int32_t BLE_HID_SENS_MAX = 64;
@@ -329,7 +329,7 @@ void ui_ble_hid_enter(lv_obj_t *parent)
 
     cleanup();
     make_hid_device_name(hid_device_name, sizeof(hid_device_name));
-    page_container = ui_create_app_page(parent, "BLE HID", back_event_handler);
+    page_container = ui_create_app_page(parent, "BLE HID", back_event_handler, false);
 
     lv_obj_t *status_card = ui_create_card(page_container, "Status");
     lv_obj_t *row = ui_create_card_info(status_card, LV_SYMBOL_BLUETOOTH,
