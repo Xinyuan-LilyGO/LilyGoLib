@@ -31,7 +31,13 @@ State state();
 const char *stateText();
 bool isStarted();
 bool isConnected();
+/** @brief Return whether the current connection completed authenticated pairing. */
+bool isPaired();
+/** @brief Restart advertising so a bonded central can reconnect. */
+bool reconnect();
 bool disconnectAndForget();
+/** @brief Return the six-digit passkey shown by the BLE HID page. */
+uint32_t pairingPasskey();
 
 void moveMouse(int8_t x, int8_t y, int8_t wheel = 0, int8_t horizontalWheel = 0);
 void clickMouse(uint8_t buttonMask);
