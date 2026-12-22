@@ -28,6 +28,7 @@ namespace ble_hid_helper
 namespace
 {
 constexpr uint16_t BLE_HID_APPEARANCE = 0x03C0;
+constexpr uint32_t BLE_HID_PAIRING_PASSKEY = 123456;
 // The legacy advertising packet is limited to 31 bytes. Keep the HID service
 // and Appearance in the primary packet and put the board-specific name in the
 // scan response so long board names cannot evict the HID metadata.
@@ -38,6 +39,7 @@ constexpr uint32_t KEYBOARD_REPORT_DELAY_MS = 7;
 constexpr uint32_t MOUSE_CLICK_REPORT_DELAY_MS = 7;
 
 volatile bool connected = false;
+volatile bool paired = false;
 volatile bool active = false;
 volatile bool appActive = false;
 volatile bool starting = false;
@@ -63,14 +65,43 @@ class ServerCallbacks : public NimBLEServerCallbacks
     void onConnect(NimBLEServer *server, NimBLEConnInfo &connInfo) override
     {
         connected = true;
+        paired = connInfo.isAuthenticated();
+        LILYGO_LOG_PRINTF("BLEHID connected handle=%u encrypted=%d authenticated=%d\n",
+                          static_cast<unsigned>(connInfo.getConnHandle()),
+                          connInfo.isEncrypted() ? 1 : 0,
+                          connInfo.isAuthenticated() ? 1 : 0);
         server->updateConnParams(connInfo.getConnHandle(), 24, 40, 0, 200);
     }
 
-    void onDisconnect(NimBLEServer *, NimBLEConnInfo &, int) override
+    void onDisconnect(NimBLEServer *, NimBLEConnInfo &connInfo, int reason) override
     {
         connected = false;
+        paired = false;
+        LILYGO_LOG_PRINTF("BLEHID disconnected address=%s reason=%d\n",
+                          connInfo.getAddress().toString().c_str(), reason);
         if (active && appActive) {
-            NimBLEDevice::startAdvertising();
+            const bool restarted = NimBLEDevice::startAdvertising();
+            LILYGO_LOG_PRINTF("BLEHID reconnect advertising=%d\n", restarted ? 1 : 0);
+        }
+    }
+
+    uint32_t onPassKeyDisplay() override
+    {
+        LILYGO_LOG_PRINTF("BLEHID pairing passkey=%06lu\n",
+                          static_cast<unsigned long>(BLE_HID_PAIRING_PASSKEY));
+        return BLE_HID_PAIRING_PASSKEY;
+    }
+
+    void onAuthenticationComplete(NimBLEConnInfo &connInfo) override
+    {
+        paired = connInfo.isEncrypted() && connInfo.isAuthenticated();
+        LILYGO_LOG_PRINTF("BLEHID authentication encrypted=%d authenticated=%d paired=%d\n",
+                          connInfo.isEncrypted() ? 1 : 0,
+                          connInfo.isAuthenticated() ? 1 : 0,
+                          paired ? 1 : 0);
+        NimBLEServer *server = NimBLEDevice::getServer();
+        if (!paired && server) {
+            server->disconnect(connInfo.getConnHandle());
         }
     }
 };
@@ -98,7 +129,16 @@ public:
         }
 
         connected = false;
+        paired = false;
         active = true;
+        // Keep the bond in NVS so a previously paired phone can reconnect
+        // without repeating the pairing flow. Display-only plus a fixed
+        // passkey is supported by iOS and Android HID pairing dialogs.
+        NimBLEDevice::setSecurityAuth(true, true, false);
+        NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
+        NimBLEDevice::setSecurityPasskey(BLE_HID_PAIRING_PASSKEY);
+        LILYGO_LOG_PRINTF("BLEHID security bonding=1 mitm=1 sc=0 passkey=%06lu\n",
+                          static_cast<unsigned long>(BLE_HID_PAIRING_PASSKEY));
         server = NimBLEDevice::createServer();
         if (!server) {
             LILYGO_LOG_PRINTF("BLEHID create server failed\n");
@@ -151,6 +191,7 @@ public:
         active = false;
         releaseKeyboard();
         connected = false;
+        paired = false;
         if (NimBLEDevice::isInitialized()) {
             NimBLEDevice::stopAdvertising();
             if (server) {
@@ -186,6 +227,7 @@ public:
             }
         }
         connected = false;
+        paired = false;
 
         if (started && active && appActive) {
             NimBLEDevice::startAdvertising();
@@ -193,6 +235,16 @@ public:
         LILYGO_LOG_PRINTF("BLEHID disconnect and forget peers=%u result=%d\n",
                           static_cast<unsigned>(peers.size()), success ? 1 : 0);
         return success;
+    }
+
+    bool reconnect()
+    {
+        if (!started || !active || !appActive || connected || !NimBLEDevice::isInitialized()) {
+            return false;
+        }
+        const bool result = NimBLEDevice::startAdvertising();
+        LILYGO_LOG_PRINTF("BLEHID manual reconnect advertising=%d\n", result ? 1 : 0);
+        return result;
     }
 
     void moveMouse(int8_t x, int8_t y, int8_t wheel, int8_t horizontalWheel)
@@ -236,7 +288,6 @@ private:
             return false;
         }
 
-        NimBLEDevice::setSecurityAuth(false, false, false);
         NimBLEAdvertising *advertising = server->getAdvertising();
         if (!advertising) {
             LILYGO_LOG_PRINTF("BLEHID advertising object missing\n");
@@ -527,9 +578,24 @@ bool isConnected()
     return connected;
 }
 
+bool isPaired()
+{
+    return paired;
+}
+
+bool reconnect()
+{
+    return compositeHid.reconnect();
+}
+
 bool disconnectAndForget()
 {
     return compositeHid.disconnectAndForget();
+}
+
+uint32_t pairingPasskey()
+{
+    return BLE_HID_PAIRING_PASSKEY;
 }
 
 void moveMouse(int8_t x, int8_t y, int8_t wheel, int8_t horizontalWheel)
