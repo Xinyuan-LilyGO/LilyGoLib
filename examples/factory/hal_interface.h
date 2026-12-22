@@ -2969,6 +2969,12 @@ void hw_set_usb_rf_switch(bool to_usb);
 #endif
 #endif
 
+/* BLE HID uses the PlatformIO sdkconfig wrapper. Arduino IDE builds omit the
+ * Factory BLE HID app so they remain compatible with the stock NimBLE setup. */
+#if !defined(PLATFORMIO) && !defined(EXCLUDE_BLE_HID)
+#define EXCLUDE_BLE_HID
+#endif
+
 #if !FACTORY_HAS_MOTION_SENSOR
 #ifndef EXCLUDE_IMU
 #define EXCLUDE_IMU

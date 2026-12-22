@@ -302,7 +302,8 @@ lv_obj_t *create_menu(lv_obj_t *parent, lv_event_cb_t event_cb);
 lv_obj_t *create_radius_button(lv_obj_t *parent, const void *image, lv_event_cb_t event_cb, void* user_data);
 
 /* ── New card-style UI components ── */
-lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t back_cb);
+lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t back_cb,
+                             bool enable_keyboard_back_navigation = true);
 /**
  * @brief Append a themed icon action to the right of an app page's navigation bar.
  * @param content Content returned by ui_create_app_page().

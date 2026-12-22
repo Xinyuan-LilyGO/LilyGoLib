@@ -2542,7 +2542,9 @@ void setupGui()
     extern app_t ui_music_eyes_main;
     extern app_t ui_keyboard_main;
     extern app_t ui_sensor_main;
+#if !defined(EXCLUDE_BLE_HID)
     extern app_t ui_ble_hid_main;
+#endif
     extern app_t ui_factory_main;
     extern app_t ui_i2c_scanner_main;
 #if FACTORY_HAS_ROTARY
