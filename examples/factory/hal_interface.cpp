@@ -4629,7 +4629,7 @@ bool hw_has_indicator_led()
 
 const char *hw_get_expands_fw_version()
 {
-#ifdef ARDUINO_T_DECK_V2
+#if defined(ARDUINO) && defined(ARDUINO_T_DECK_V2)
     static char version[32];
     snprintf(version, sizeof(version), "%s", instance.getExpandFirmwareVersion().c_str());
     return version;

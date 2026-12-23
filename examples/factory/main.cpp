@@ -14,6 +14,9 @@
 #include <unistd.h>
 #define SDL_MAIN_HANDLED        /*To fix SDL's "undefined reference to WinMain" issue*/
 #include <SDL2/SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include "drivers/sdl/lv_sdl_mouse.h"
 #include "drivers/sdl/lv_sdl_mousewheel.h"
 #include "drivers/sdl/lv_sdl_keyboard.h"
@@ -63,17 +66,27 @@ void hal_setup(void)
     lvKeyboard = lv_sdl_keyboard_create();
 }
 
+static void hal_loop_iteration(void)
+{
+    static Uint32 lastTick = SDL_GetTicks();
+    fflush(stdout);
+    SDL_Delay(5);
+    Uint32 current = SDL_GetTicks();
+    lv_tick_inc(current - lastTick); // Update the tick timer. Tick is new for LVGL 9
+    lastTick = current;
+    lv_timer_handler(); // Update the UI-
+}
+
 void hal_loop(void)
 {
-    Uint32 lastTick = SDL_GetTicks();
+#ifdef __EMSCRIPTEN__
+    // Keep the browser event loop responsive for SDL input, rendering, and automation.
+    emscripten_set_main_loop(hal_loop_iteration, 0, 1);
+#else
     while (1) {
-        fflush(stdout);
-        SDL_Delay(5);
-        Uint32 current = SDL_GetTicks();
-        lv_tick_inc(current - lastTick); // Update the tick timer. Tick is new for LVGL 9
-        lastTick = current;
-        lv_timer_handler(); // Update the UI-
+        hal_loop_iteration();
     }
+#endif
 }
 
 

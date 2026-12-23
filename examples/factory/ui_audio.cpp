@@ -37,13 +37,6 @@ static const char *audio_source_label(audio_source_type_t source)
 static bool is_supported_audio_file(const char *file_name)
 {
 #ifndef ARDUINO
-    String lower = file_name ? file_name : "";
-    lower.toLowerCase();
-    return lower.endsWith(".mp3") ||
-           lower.endsWith(".wav") ||
-           lower.endsWith(".flac") ||
-           lower.endsWith(".fla");
-#else
     std::string lower = file_name ? file_name : "";
     std::transform(lower.begin(), lower.end(), lower.begin(),
     [](unsigned char c) {
@@ -54,6 +47,13 @@ static bool is_supported_audio_file(const char *file_name)
         return lower.size() >= len && lower.compare(lower.size() - len, len, suffix) == 0;
     };
     return ends_with(".mp3") || ends_with(".wav") || ends_with(".flac") || ends_with(".fla");
+#else
+    String lower = file_name ? file_name : "";
+    lower.toLowerCase();
+    return lower.endsWith(".mp3") ||
+           lower.endsWith(".wav") ||
+           lower.endsWith(".flac") ||
+           lower.endsWith(".fla");
 #endif
 }
 

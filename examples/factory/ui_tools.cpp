@@ -8,6 +8,10 @@
  * Shared responsive page, theme, input and power-transition helpers.
  */
 #include "ui_define.h"
+
+#ifndef FACTORY_SIMULATOR
+#define FACTORY_SIMULATOR 0
+#endif
 #include <math.h>
 
 #define UI_CARD_WIDGET_VALUE_LAYOUT LV_OBJ_FLAG_USER_2
@@ -968,6 +972,19 @@ lv_indev_t *lv_get_keyboard_indev()
     }
     return NULL;
 }
+
+/* The SDL emulator has no rotary device. Keep the factory polling API
+ * available without pulling the board-specific LV_Helper implementation into
+ * the native build. */
+bool lv_consume_encoder_activity()
+{
+    return false;
+}
+
+void lv_set_encoder_input_suppressed(bool suppressed)
+{
+    (void)suppressed;
+}
 #endif
 
 void disable_input_devices()
@@ -1080,7 +1097,7 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
     lv_obj_set_style_shadow_width(back_btn, 0, LV_STATE_FOCUS_KEY);
     ui_add_accent_focus_style(back_btn);
     lv_obj_align(back_btn, LV_ALIGN_LEFT_MID, 0, 0);
-#if FACTORY_HAS_TOUCH_INPUT
+#if FACTORY_HAS_TOUCH_INPUT && !FACTORY_SIMULATOR
     lv_obj_add_flag(back_btn, LV_OBJ_FLAG_HIDDEN);
 #endif
 

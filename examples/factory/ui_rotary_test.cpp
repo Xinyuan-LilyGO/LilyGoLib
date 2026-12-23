@@ -8,9 +8,10 @@
  * Provides a visual rotary encoder diagnostic for Factory-supported boards.
  */
 #include "ui_define.h"
-#include <LV_Helper.h>
 
 #if FACTORY_HAS_ROTARY
+
+#include <LV_Helper.h>
 
 #define ROTARY_SCALE_TICK_COUNT       21
 #define ROTARY_SCALE_LABEL_COUNT       5
