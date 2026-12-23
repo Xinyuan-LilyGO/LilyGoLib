@@ -44,7 +44,7 @@ static void lv_log_print_g_cb(lv_log_level_t level, const char * buf)
 #endif
 
 
-void hal_setup(void)
+bool hal_setup(void)
 {
     // Workaround for sdl2 `-m32` crash
     // https://bugs.launchpad.net/ubuntu/+source/libsdl2/+bug/1775067/comments/7
@@ -61,9 +61,18 @@ void hal_setup(void)
 
 
     lvDisplay = lv_sdl_window_create(SDL_HOR_RES, SDL_VER_RES);
+    if (!lvDisplay) {
+        LILYGO_LOG_E("SDL display initialization failed: %s", SDL_GetError());
+        return false;
+    }
     lvMouse = lv_sdl_mouse_create();
     lvMouseWheel = lv_sdl_mousewheel_create();
     lvKeyboard = lv_sdl_keyboard_create();
+    if (!lvMouse || !lvMouseWheel || !lvKeyboard) {
+        LILYGO_LOG_E("SDL input initialization failed");
+        return false;
+    }
+    return true;
 }
 
 static void hal_loop_iteration(void)
@@ -94,7 +103,9 @@ extern "C" int main(void)
 {
     lv_init();
 
-    hal_setup();
+    if (!hal_setup()) {
+        return 1;
+    }
     LILYGO_LOG_PRINTF("hello lvgl\n");
     //****************** */
     hw_init();
