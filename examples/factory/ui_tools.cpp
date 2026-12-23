@@ -9,9 +9,6 @@
  */
 #include "ui_define.h"
 
-#ifndef FACTORY_SIMULATOR
-#define FACTORY_SIMULATOR 0
-#endif
 #include <math.h>
 
 #define UI_CARD_WIDGET_VALUE_LAYOUT LV_OBJ_FLAG_USER_2

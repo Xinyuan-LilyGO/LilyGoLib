@@ -17,6 +17,11 @@
 
 using std::vector;
 
+/* Enable deterministic virtual hardware only for the desktop simulator. */
+#ifndef FACTORY_SIMULATOR
+#define FACTORY_SIMULATOR 0
+#endif
+
 #define GPS_MODEL_MAX_LEN                 24
 #define WIFI_SSID_MAX_LEN                 64
 #define WIFI_PASSWORD_MAX_LEN             128

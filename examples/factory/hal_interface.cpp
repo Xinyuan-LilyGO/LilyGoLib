@@ -2474,7 +2474,11 @@ const char *hw_get_variant_name()
     const LilyGoDeviceCapability &capability = instance.getCapability();
     return capability.boardName ? capability.boardName : instance.getName();
 #else
+#if FACTORY_SIMULATOR
+    return "T-Deck V2 Simulator";
+#else
     return "LilyGo T-LoRa-Pager (2025)";
+#endif
 #endif
 }
 
@@ -2484,6 +2488,13 @@ bool hw_get_mac(uint8_t *mac)
 #ifdef ARDUINO
     esp_efuse_mac_get_default(mac);
     return true;
+#elif FACTORY_SIMULATOR
+    if (!mac) {
+        return false;
+    }
+    const uint8_t simulator_mac[6] = {0x02, 0x00, 0x00, 0x12, 0x34, 0x56};
+    memcpy(mac, simulator_mac, sizeof(simulator_mac));
+    return true;
 #endif
     return false;
 }
@@ -2492,6 +2503,8 @@ void hw_get_wifi_ssid(char *param, size_t param_size)
 {
 #ifdef ARDUINO
     copy_cstr(param, param_size, WiFi.isConnected() ? WiFi.SSID().c_str() : "N.A");
+#elif FACTORY_SIMULATOR
+    copy_cstr(param, param_size, "LilyGo-Simulator");
 #else
     copy_cstr(param, param_size, "NO CONFIG");
 #endif
@@ -2663,6 +2676,8 @@ wl_status_t hw_get_wifi_status()
 {
 #ifdef ARDUINO
     return WiFi.status();
+#elif FACTORY_SIMULATOR
+    return WL_CONNECTED;
 #else
     return WL_NO_SSID_AVAIL;
 #endif
@@ -2675,6 +2690,9 @@ void hw_get_ip_address(char *param, size_t param_size)
         copy_cstr(param, param_size, WiFi.localIP().toString().c_str());
         return;
     }
+#elif FACTORY_SIMULATOR
+    copy_cstr(param, param_size, "192.168.50.88");
+    return;
 #endif
     copy_cstr(param, param_size, "N.A");
 }
@@ -2685,6 +2703,8 @@ int16_t hw_get_wifi_rssi()
     if (WiFi.isConnected()) {
         return (WiFi.RSSI());
     }
+#elif FACTORY_SIMULATOR
+    return -46;
 #endif
     return -99;
 }
@@ -2693,6 +2713,8 @@ int16_t hw_get_battery_voltage()
 {
 #ifdef ARDUINO
     return instance.getBattVoltage();
+#elif FACTORY_SIMULATOR
+    return 4178;
 #else
     return 0;
 #endif
@@ -2926,10 +2948,11 @@ bool hw_get_gps_info(gps_params_t &param)
 
     return nmea_to_serial ? false : (location && datetime);
 #else
+#if FACTORY_SIMULATOR
     copy_cstr(param.model, sizeof(param.model), "Dummy");
-    param.lat = 0.0;
-    param.lng = 0.0;
-    param.speed = rand() % 120;
+    param.lat = 22.5431;
+    param.lng = 114.0579;
+    param.speed = 12.5;
     param.altitude = 28.9;
     param.location_valid = true;
     param.datetime_valid = true;
@@ -2943,7 +2966,7 @@ bool hw_get_gps_info(gps_params_t &param)
     time(&now);
     timeinfo  = localtime(&now);
     param.datetime = *timeinfo;
-    param.satellite = rand() % 30;
+    param.satellite = 18;
     param.antenna_state = GPS_ANTENNA_OK;
     param.antenna_age = 0;
     param.constellation_count = GPS_SIGNAL_MAX_CONSTELLATIONS;
@@ -2975,6 +2998,9 @@ bool hw_get_gps_info(gps_params_t &param)
     }
     param.signal_satellite_count = sat_index;
     return true;
+#else
+    return false;
+#endif
 #endif
 }
 
@@ -3113,12 +3139,26 @@ void hw_get_wifi_scan_result(vector < wifi_scan_params_t > &list)
         list.push_back(param);
     }
 #else
+#if FACTORY_SIMULATOR
     wifi_scan_params_t param = {};
     param.authmode = 1;
     copy_cstr(param.ssid, sizeof(param.ssid), "LilyGo-AABB0");
     param.rssi = -10;
-    param.channel = 0;
+    param.channel = 6;
     list.push_back(param);
+    param = {};
+    param.authmode = 3;
+    copy_cstr(param.ssid, sizeof(param.ssid), "Factory-Guest");
+    param.rssi = -54;
+    param.channel = 11;
+    list.push_back(param);
+    param = {};
+    param.authmode = 0;
+    copy_cstr(param.ssid, sizeof(param.ssid), "LilyGo-Open");
+    param.rssi = -71;
+    param.channel = 1;
+    list.push_back(param);
+#endif
 #endif
 }
 
@@ -3138,6 +3178,8 @@ bool hw_get_wifi_connected()
 {
 #ifdef ARDUINO
     return WiFi.isConnected();
+#elif FACTORY_SIMULATOR
+    return true;
 #endif
     return false;
 }
@@ -3390,9 +3432,11 @@ void hw_get_filesystem_music(vector < AudioParams_t > &list)
     hw_fat_list(list, "/", 0);
 
 #else
+#if FACTORY_SIMULATOR
     appendAudioFile(list, AUDIO_SOURCE_FATFS, "/abc.mp3");
     appendAudioFile(list, AUDIO_SOURCE_FATFS, "/ccc.mp3");
     appendAudioFile(list, AUDIO_SOURCE_FATFS, "/ddd.mp3");
+#endif
 #endif
 }
 
@@ -3555,7 +3599,7 @@ bool hw_player_running()
 #ifdef ARDUINO
     return playerEvent && (xEventGroupGetBits(playerEvent) & PLAYER_RUNNING);
 #endif
-    return true;
+    return false;
 }
 
 void hw_set_volume(uint8_t volume)
@@ -4014,6 +4058,7 @@ void hw_get_power_monitor_snapshot(power_monitor_snapshot_t &snapshot)
     instance.readPowerSnapshot(device_snapshot);
     power_snapshot_copy(snapshot, device_snapshot);
 #else
+#if FACTORY_SIMULATOR
     snapshot.online_mask = HW_TOUCH_ONLINE | HW_DRV_ONLINE | HW_PMU_ONLINE;
     snapshot.pmu_present = true;
     copy_cstr(snapshot.pmic_name, sizeof(snapshot.pmic_name), "Simulator PMU");
@@ -4026,11 +4071,12 @@ void hw_get_power_monitor_snapshot(power_monitor_snapshot_t &snapshot)
     snapshot.charging = true;
     copy_cstr(snapshot.charge_state, sizeof(snapshot.charge_state), "Fast charging");
     copy_cstr(snapshot.ntc_state, sizeof(snapshot.ntc_state), "Normal");
-    power_metric_set(snapshot.battery_percent, 30 + rand() % (100 - 30 + 1), POWER_MONITOR_SRC_ESTIMATED);
+    power_metric_set(snapshot.battery_percent, 76, POWER_MONITOR_SRC_ESTIMATED);
     power_metric_set(snapshot.battery_mv, 4178, POWER_MONITOR_SRC_ESTIMATED);
     power_metric_set(snapshot.vbus_mv, 4998, POWER_MONITOR_SRC_ESTIMATED);
     power_metric_set(snapshot.sys_mv, 4100, POWER_MONITOR_SRC_ESTIMATED);
     power_metric_set(snapshot.temperature_c, 32.0f, POWER_MONITOR_SRC_ESTIMATED);
+#endif
 #endif
 }
 
@@ -4164,7 +4210,21 @@ void hw_get_imu_params(imu_params_t &params)
     }
 #endif
 #else
-    params =  imu_params;
+#if FACTORY_SIMULATOR
+    const float phase = static_cast<float>(lv_tick_get() % 10000) / 1000.0f;
+    params.roll = sinf(phase * 0.7f) * 12.0f;
+    params.pitch = cosf(phase * 0.5f) * 8.0f;
+    params.heading = fmodf(phase * 24.0f, 360.0f);
+    params.orientation = LV_ALIGN_CENTER;
+    params.accel_valid = true;
+    params.accel_x = sinf(phase) * 0.25f;
+    params.accel_y = cosf(phase) * 0.25f;
+    params.accel_z = 9.80665f;
+    params.accel_magnitude = sqrtf(params.accel_x * params.accel_x +
+                                   params.accel_y * params.accel_y +
+                                   params.accel_z * params.accel_z);
+    params.accel_sequence = static_cast<uint32_t>(lv_tick_get() / 100);
+#endif
 #endif //ARDUINO
 }
 
@@ -4248,6 +4308,22 @@ void hw_get_bma_sensor_snapshot(bma_sensor_snapshot_t &snapshot)
         snapshot.orientation = params.orientation;
         snapshot.reverse = params.reverse;
     }
+#endif
+#if FACTORY_SIMULATOR && !defined(ARDUINO)
+    snapshot.valid = true;
+    snapshot.accel_valid = true;
+    const float phase = static_cast<float>(lv_tick_get() % 10000) / 1000.0f;
+    snapshot.accel_x = sinf(phase) * 0.25f;
+    snapshot.accel_y = cosf(phase) * 0.25f;
+    snapshot.accel_z = 9.80665f;
+    snapshot.magnitude = sqrtf(snapshot.accel_x * snapshot.accel_x +
+                               snapshot.accel_y * snapshot.accel_y +
+                               snapshot.accel_z * snapshot.accel_z);
+    snapshot.peak_magnitude = snapshot.magnitude + 0.18f;
+    snapshot.orientation = LV_ALIGN_CENTER;
+    snapshot.activity = BMA_ACTIVITY_STATIONARY;
+    snapshot.step_count = static_cast<uint32_t>(lv_tick_get() / 1000);
+    snapshot.last_event = BMA_SENSOR_EVENT_DATA_READY;
 #endif
 }
 
@@ -4876,6 +4952,7 @@ bool hw_mag_read(mag_data_t &params)
     }
     return false;
 #else
+#if FACTORY_SIMULATOR
     static float sim_angle = 0;
     sim_angle = fmod(sim_angle + 0.5, 360);
     params.raw_x = (int16_t)(cosf(sim_angle * (float)M_PI / 180.0f) * 800);
@@ -4890,6 +4967,10 @@ bool hw_mag_read(mag_data_t &params)
                                (params.field_z * params.field_z)) * 100.0f;
     params.overflow = false;
     return true;
+#else
+    (void)params;
+    return false;
+#endif
 #endif
 }
 
@@ -4977,10 +5058,15 @@ void hw_bme_get_data(float &temp, float &humi, float &press, float &alt)
     alt = instance.bme.readAltitude(1013.25);
 
 #else
-    temp = random(0, 25);
-    humi = random(40, 95);
-    press = random(1000, 1200);
-    alt = random(20, 60);
+#if FACTORY_SIMULATOR
+    const float phase = static_cast<float>(lv_tick_get() % 10000) / 1000.0f;
+    temp = 22.0f + sinf(phase * 0.4f) * 2.0f;
+    humi = 52.0f + cosf(phase * 0.3f) * 8.0f;
+    press = 1013.25f + sinf(phase * 0.2f) * 3.0f;
+    alt = 28.9f;
+#else
+    temp = humi = press = alt = 0.0f;
+#endif
 #endif
 }
 
