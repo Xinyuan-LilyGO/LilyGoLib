@@ -2430,3 +2430,57 @@ app_t ui_ws2812_main = {
 };
 
 #endif /* !EXCLUDE_WS2812_STRIP */
+
+#if defined(ARDUINO_T_VIBE_PAGER)
+#if !defined(EXCLUDE_WS2812_STRIP) && UI_WS2812_ENABLED
+static lv_timer_t *pager_app_timer = nullptr;
+static UiPagerLedFrame pager_render_frame = nullptr;
+static uint32_t pager_last_frame[WS2812_LED_COUNT];
+
+static void pager_app_tick(lv_timer_t *)
+{
+    uint32_t frame[WS2812_LED_COUNT] = {};
+    pager_render_frame(frame, WS2812_LED_COUNT, millis());
+    if (memcmp(pager_last_frame, frame, sizeof(frame)) == 0) return;
+    memcpy(pager_last_frame, frame, sizeof(frame));
+    for (unsigned i = 0; i < WS2812_LED_COUNT; ++i) {
+        left_strip.setPixelColor(i, frame[i]);
+        right_strip.setPixelColor(WS2812_LED_COUNT - 1 - i, frame[i]);
+    }
+    left_strip.show();
+    right_strip.show();
+}
+
+void ui_ws2812_app_enter(UiPagerLedFrame render)
+{
+    ui_ws2812_app_exit();
+    if (hw_has_lora_hardware()) return;
+    pager_app_timer = lv_timer_create(pager_app_tick, 40, nullptr);
+    if (!pager_app_timer) return;
+    pager_render_frame = render;
+    left_strip.begin();
+    right_strip.begin();
+    left_strip.setBrightness(72);
+    right_strip.setBrightness(72);
+    memset(pager_last_frame, 0xff, sizeof(pager_last_frame));
+    pager_app_tick(pager_app_timer);
+}
+
+void ui_ws2812_app_exit()
+{
+    if (!pager_app_timer) return;
+    lv_timer_delete(pager_app_timer);
+    pager_app_timer = nullptr;
+    pager_render_frame = nullptr;
+    left_strip.clear();
+    right_strip.clear();
+    left_strip.show();
+    right_strip.show();
+    pinMode(LILYGO_LORA_PAGER_WS2812_LEFT_PIN, INPUT);
+    pinMode(LILYGO_LORA_PAGER_WS2812_RIGHT_PIN, INPUT);
+}
+#else
+void ui_ws2812_app_enter(UiPagerLedFrame) {}
+void ui_ws2812_app_exit() {}
+#endif
+#endif

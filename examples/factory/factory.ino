@@ -7,14 +7,17 @@
  *
  */
 #ifdef ARDUINO
+#include "factory_features.h"  // EXCLUDE_XIAOZHI is shared by all Factory sources.
 #include <LilyGoLog.h>
 #include <LilyGoLib.h>
 #include <LV_Helper.h>
 #include <WiFi.h>
 #include <esp_sntp.h>
 #include "hal_interface.h"
-#include <WiFi.h>
 #include "event_define.h"
+#if FACTORY_HAS_XIAOZHI
+#include "src/xiaozhi/PagerVoice.h"
+#endif
 #if defined(LILYGO_SCREEN_CAPTURE_ENABLED) && LILYGO_SCREEN_CAPTURE_ENABLED
 #include "screen_web_server.h"
 #endif
@@ -117,6 +120,9 @@ void WiFiGotIP(arduino_event_t *event)
 
 void setup()
 {
+#if FACTORY_HAS_XIAOZHI
+    PagerVoice::configureTlsMemory();
+#endif
     setCpuFrequencyMhz(240);
 
     Serial.begin(115200);
