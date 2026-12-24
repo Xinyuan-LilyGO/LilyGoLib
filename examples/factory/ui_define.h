@@ -22,6 +22,23 @@
 #ifndef ARDUINO
 /* Arduino-compatible clock helper for native SDL builds. */
 static inline uint32_t millis(void) { return lv_tick_get(); }
+
+/*
+ * Native simulator builds do not include LilyGoEventManage.h.  Keep the
+ * numeric values used by the Arduino event ABI so board-specific pages can
+ * share their callbacks without introducing host-only board headers.
+ */
+enum {
+    BUTTON_LEFT = 0,
+    BUTTON_CENTER = 1,
+    BUTTON_RIGHT = 2,
+    BUTTON_EVENT_NONE = 0,
+    BUTTON_EVENT_RELEASED = 1,
+    BUTTON_EVENT_PRESSED = 2,
+    BUTTON_EVENT_CLICK = 3,
+    BUTTON_EVENT_LONG_PRESSED = 4,
+    BUTTON_EVENT_DOUBLE_CLICK = 5,
+};
 #endif
 #include <stdio.h>
 #include <vector>

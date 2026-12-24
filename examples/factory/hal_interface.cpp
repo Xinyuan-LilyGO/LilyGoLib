@@ -41,6 +41,31 @@ static constexpr uint8_t HAPTIC_EFFECT_DEFAULT = 1;
 static constexpr uint8_t KEYBOARD_NAV_ENABLED = 1;
 static constexpr uint8_t KEYBOARD_NAV_DISABLED = 2;
 
+void hw_simulator_radio_receive(radio_rx_params_t &params)
+{
+#if FACTORY_SIMULATOR
+    static uint32_t packet_number = 0;
+    static const char payload[] = "LilyGo LoRa demo";
+    if (!params.data || params.length == 0) {
+        params.state = -1;
+        params.length = 0;
+        return;
+    }
+
+    const size_t payload_length = sizeof(payload) - 1;
+    const size_t copy_length = params.length < payload_length ? params.length : payload_length;
+    memcpy(params.data, payload, copy_length);
+    params.length = copy_length;
+    params.rssi = -48 - static_cast<int16_t>(packet_number % 12);
+    params.snr = 8;
+    params.state = 0;
+    ++packet_number;
+#else
+    params.state = -1;
+    params.length = 0;
+#endif
+}
+
 typedef struct {
     uint32_t magic;
     uint16_t version;
@@ -2475,7 +2500,33 @@ const char *hw_get_variant_name()
     return capability.boardName ? capability.boardName : instance.getName();
 #else
 #if FACTORY_SIMULATOR
+#if defined(ARDUINO_T_DECK_V2)
     return "T-Deck V2 Simulator";
+#elif defined(ARDUINO_T_DECK)
+    return "T-Deck Simulator";
+#elif defined(ARDUINO_T_LORA_PAGER)
+    return "T-LoRa-Pager Simulator";
+#elif defined(ARDUINO_T_VIBE_PAGER)
+    return "T-Vibe Pager Simulator";
+#elif defined(ARDUINO_T_VIBE_DEV)
+    return "T-Vibe Dev Simulator";
+#elif defined(ARDUINO_T_EMBED_PLUS_V2)
+    return "T-Embed Plus V2 Simulator";
+#elif defined(ARDUINO_T_EMBED_PLUS)
+    return "T-Embed Plus Simulator";
+#elif defined(ARDUINO_T_EMBED)
+    return "T-Embed Simulator";
+#elif defined(ARDUINO_T_WATCH_S3_ULTRA)
+    return "T-Watch Ultra Simulator";
+#elif defined(ARDUINO_T_WATCH_S3)
+    return "T-Watch S3 Simulator";
+#elif defined(ARDUINO_TWATCH_BASE)
+    return "T-Watch Simulator";
+#elif defined(ARDUINO_TWATCH_2020_V3)
+    return "T-Watch 2020 V3 Simulator";
+#else
+    return "LilyGo Factory Simulator";
+#endif
 #else
     return "LilyGo T-LoRa-Pager (2025)";
 #endif
@@ -2948,7 +2999,7 @@ bool hw_get_gps_info(gps_params_t &param)
 
     return nmea_to_serial ? false : (location && datetime);
 #else
-#if FACTORY_SIMULATOR
+#if FACTORY_SIMULATOR && !defined(ARDUINO)
     copy_cstr(param.model, sizeof(param.model), "Dummy");
     param.lat = 22.5431;
     param.lng = 114.0579;
@@ -3011,6 +3062,9 @@ uint32_t hw_get_device_online()
     return instance.getDeviceProbe();
 #else
     uint32_t hw_online =   HW_TOUCH_ONLINE | HW_DRV_ONLINE | HW_PMU_ONLINE;
+#if FACTORY_HAS_RADIO
+    hw_online |= HW_RADIO_ONLINE;
+#endif
 #ifdef USING_INPUT_DEV_KEYBOARD
     hw_online |= HW_KEYBOARD_ONLINE;
 #endif
@@ -4214,7 +4268,8 @@ void hw_get_imu_params(imu_params_t &params)
     const float phase = static_cast<float>(lv_tick_get() % 10000) / 1000.0f;
     params.roll = sinf(phase * 0.7f) * 12.0f;
     params.pitch = cosf(phase * 0.5f) * 8.0f;
-    params.heading = fmodf(phase * 24.0f, 360.0f);
+    const uint32_t heading_tick = lv_tick_get();
+    params.heading = static_cast<float>((heading_tick % 15000U) * 360.0 / 15000.0);
     params.orientation = LV_ALIGN_CENTER;
     params.accel_valid = true;
     params.accel_x = sinf(phase) * 0.25f;
@@ -5124,15 +5179,26 @@ static void pointerButtonEventCallback(const DeviceEvent &event, void *user_data
 }
 #endif
 
-#if defined(ARDUINO) && (defined(USING_TRACKBALL) || defined(USING_TRACKBALL_V2) || \
-    defined(USING_TDECK_TRACKBALL))
+#if (defined(ARDUINO) && (defined(USING_TRACKBALL) || defined(USING_TRACKBALL_V2) || \
+    defined(USING_TDECK_TRACKBALL))) || (FACTORY_SIMULATOR && !defined(ARDUINO))
 
 static TrackballEventCallback _trackball_cb = NULL;
+#if FACTORY_SIMULATOR && !defined(ARDUINO)
+static lv_timer_t *sim_trackball_timer = NULL;
+static void sim_trackball_timer_cb(lv_timer_t *)
+{
+    if (!_trackball_cb) return;
+    const float phase = static_cast<float>(lv_tick_get() % 4000) / 400.0f;
+    _trackball_cb(static_cast<int8_t>(sinf(phase) * 3.0f),
+                  static_cast<int8_t>(cosf(phase * 0.7f) * 2.0f));
+}
+#endif
 #if LILYGO_DEBUG_ENABLED
 static const char *trackball_owner = "none";
 static uint32_t trackball_delivery = 0;
 #endif
 
+#if defined(ARDUINO)
 static void trackballEventCallback(const DeviceEvent &event, void *user_data)
 {
     const TrackballXY_t *data = instance.getTrackballXY(event);
@@ -5159,13 +5225,23 @@ static void trackballEventCallback(const DeviceEvent &event, void *user_data)
         }
     }
 }
+#endif
 
 
 #endif
 
 void hw_set_trackball_callback(TrackballEventCallback callback, const char *owner)
 {
-#if defined(ARDUINO) && (defined(USING_TRACKBALL) || defined(USING_TRACKBALL_V2) || \
+#if FACTORY_SIMULATOR && !defined(ARDUINO)
+    (void)owner;
+    _trackball_cb = callback;
+    if (callback && !sim_trackball_timer) {
+        sim_trackball_timer = lv_timer_create(sim_trackball_timer_cb, 80, NULL);
+    } else if (!callback && sim_trackball_timer) {
+        lv_timer_delete(sim_trackball_timer);
+        sim_trackball_timer = NULL;
+    }
+#elif defined(ARDUINO) && (defined(USING_TRACKBALL) || defined(USING_TRACKBALL_V2) || \
     defined(USING_TDECK_TRACKBALL))
     LILYGO_LOG_D("[Factory][Pointer] t=%lu slot=%s->%s", (unsigned long)millis(),
                  trackball_owner, callback ? owner : "none");
@@ -5182,7 +5258,9 @@ void hw_set_trackball_callback(TrackballEventCallback callback, const char *owne
 
 void hw_clear_trackball_callback(TrackballEventCallback owner)
 {
-#if defined(ARDUINO) && (defined(USING_TRACKBALL) || defined(USING_TRACKBALL_V2) || \
+#if FACTORY_SIMULATOR && !defined(ARDUINO)
+    if (_trackball_cb == owner) hw_set_trackball_callback(NULL);
+#elif defined(ARDUINO) && (defined(USING_TRACKBALL) || defined(USING_TRACKBALL_V2) || \
     defined(USING_TDECK_TRACKBALL))
     LILYGO_LOG_D("[Factory][Pointer] t=%lu release=%s owner=%s", (unsigned long)millis(),
                  _trackball_cb == owner ? "owned" : "skip-other", trackball_owner);
@@ -5193,6 +5271,7 @@ void hw_clear_trackball_callback(TrackballEventCallback owner)
 }
 
 #if FACTORY_HAS_PAW_A350
+#if defined(ARDUINO)
 static PointerContactCallback paw_contact_cb = NULL;
 static void pawContactEventCallback(const DeviceEvent &event, void *)
 {
@@ -5203,10 +5282,12 @@ static void pawContactEventCallback(const DeviceEvent &event, void *)
     }
 }
 #endif
+#endif
 
 void hw_set_pointer_contact_callback(PointerContactCallback callback)
 {
 #if FACTORY_HAS_PAW_A350
+#if defined(ARDUINO)
     LILYGO_LOG_D("[Factory][Pointer] t=%lu contact-listener=%s", (unsigned long)millis(), callback ? "launcher" : "none");
     instance.removeEvent(TRACKBALL_CONTACT_EVENT, pawContactEventCallback);
     paw_contact_cb = callback;
@@ -5214,11 +5295,16 @@ void hw_set_pointer_contact_callback(PointerContactCallback callback)
 #else
     (void)callback;
 #endif
+#else
+    (void)callback;
+#endif
 }
 
 bool hw_pointer_available()
 {
-#if defined(ARDUINO_T_DECK)
+#if FACTORY_SIMULATOR && !defined(ARDUINO)
+    return FACTORY_HAS_TRACKBALL;
+#elif defined(ARDUINO_T_DECK)
     return instance.hasTrackball();
 #elif defined(ARDUINO) && (defined(USING_TRACKBALL) || defined(USING_TRACKBALL_V2))
     return (hw_get_device_online() & HW_PAW_A350_ONLINE) != 0;
@@ -5229,7 +5315,9 @@ bool hw_pointer_available()
 
 bool hw_pointer_contact()
 {
-#if defined(ARDUINO) && defined(ARDUINO_T_DECK_V2) && defined(USING_TRACKBALL_V2)
+#if FACTORY_SIMULATOR && !defined(ARDUINO)
+    return ((lv_tick_get() / 500) % 2) == 0;
+#elif defined(ARDUINO) && defined(ARDUINO_T_DECK_V2) && defined(USING_TRACKBALL_V2)
     return instance.isPawFingerDetected();
 #else
     return false;

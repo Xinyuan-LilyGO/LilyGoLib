@@ -872,6 +872,14 @@ bool hw_get_radio_tx_done(int16_t &state);
 void hw_get_radio_rx(radio_rx_params_t &params);
 
 /**
+ * @brief Fill a radio receive request with deterministic simulator traffic.
+ *
+ * Native Factory builds use this helper from each radio backend so the LoRa
+ * pages can exercise receive rendering without touching Arduino hardware.
+ */
+void hw_simulator_radio_receive(radio_rx_params_t &params);
+
+/**
  * @brief Check if the radio supports spectral scan (SX126x only).
  */
 bool hw_has_spectral_scan();
@@ -2472,10 +2480,11 @@ void hw_set_usb_rf_switch(bool to_usb);
 #endif
 #endif
 
-/* The desktop PAW350 mode is deliberately narrower than generic trackball
- * support: only the unified Arduino T-Deck V2 variant exposes it. */
+/* PAW350 is a T-Deck V2 capability in both Arduino firmware and its desktop
+ * simulator profile. */
 #ifndef FACTORY_HAS_PAW_A350
-#if defined(ARDUINO) && defined(ARDUINO_T_DECK_V2) && defined(USING_TRACKBALL_V2)
+#if defined(ARDUINO_T_DECK_V2) && defined(USING_TRACKBALL_V2) && \
+    (defined(ARDUINO) || FACTORY_SIMULATOR)
 #define FACTORY_HAS_PAW_A350           1
 #else
 #define FACTORY_HAS_PAW_A350           0
