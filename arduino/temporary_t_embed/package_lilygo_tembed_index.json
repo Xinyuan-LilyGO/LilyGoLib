@@ -15,9 +15,9 @@
           "version": "0.1.1",
           "category": "Contributed",
           "help": {
-            "online": "https://github.com/Xinyuan-LilyGO/LilyGoLib"
+            "online": "https://github.com/LoshuaiB/LilyGoLib"
           },
-          "url": "https://raw.githubusercontent.com/Xinyuan-LilyGO/LilyGoLib/master/arduino/temporary_t_embed/dist/lilygo-t-embed-temp-0.1.1.zip",
+          "url": "https://raw.githubusercontent.com/LoshuaiB/LilyGoLib/xiaozhi/arduino/temporary_t_embed/dist/lilygo-t-embed-temp-0.1.1.zip",
           "archiveFileName": "lilygo-t-embed-temp-0.1.1.zip",
           "checksum": "SHA-256:732ecd586dc04f0f7e96acc4363ac2c4ed2a2aff3a79ff084b62a8181eb3dfd3",
           "size": "2314",
