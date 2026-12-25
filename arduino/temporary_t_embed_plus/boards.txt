@@ -58,7 +58,7 @@ lilygo_tembed_plus.build.dfu_on_boot=0
 lilygo_tembed_plus.build.f_cpu=240000000L
 lilygo_tembed_plus.build.flash_size=16MB
 lilygo_tembed_plus.build.flash_freq=80m
-lilygo_tembed_plus.build.flash_mode=qio
+lilygo_tembed_plus.build.flash_mode=dio
 lilygo_tembed_plus.build.boot=qio
 lilygo_tembed_plus.build.boot_freq=80m
 lilygo_tembed_plus.build.partitions=app3M_fat9M_16MB
@@ -111,7 +111,7 @@ lilygo_tembed_plus_v2.build.dfu_on_boot=0
 lilygo_tembed_plus_v2.build.f_cpu=240000000L
 lilygo_tembed_plus_v2.build.flash_size=16MB
 lilygo_tembed_plus_v2.build.flash_freq=80m
-lilygo_tembed_plus_v2.build.flash_mode=qio
+lilygo_tembed_plus_v2.build.flash_mode=dio
 lilygo_tembed_plus_v2.build.boot=qio
 lilygo_tembed_plus_v2.build.boot_freq=80m
 lilygo_tembed_plus_v2.build.partitions=app3M_fat9M_16MB
@@ -121,6 +121,14 @@ lilygo_tembed_plus_v2.build.event_core=-DARDUINO_EVENT_RUNNING_CORE=1
 lilygo_tembed_plus_v2.build.code_debug=0
 lilygo_tembed_plus_v2.build.psram_type=opi
 lilygo_tembed_plus_v2.build.memory_type={build.boot}_{build.psram_type}
+
+lilygo_tembed_plus_v2.menu.PartitionScheme.app3M_fat9M_16MB=16M Flash (3MB APP/9.9MB FATFS)
+lilygo_tembed_plus_v2.menu.PartitionScheme.app3M_fat9M_16MB.build.partitions=app3M_fat9M_16MB
+lilygo_tembed_plus_v2.menu.PartitionScheme.app3M_fat9M_16MB.upload.maximum_size=3145728
+lilygo_tembed_plus_v2.menu.PartitionScheme.factory8M=16M Flash (8MB Factory, no OTA)
+lilygo_tembed_plus_v2.menu.PartitionScheme.factory8M.build.partitions=factory8M
+lilygo_tembed_plus_v2.menu.PartitionScheme.factory8M.build.custom_partitions=factory8M
+lilygo_tembed_plus_v2.menu.PartitionScheme.factory8M.upload.maximum_size=8388608
 
 ## IDE 2.0 seems not to update the value.
 lilygo_tembed_plus.menu.JTAGAdapter.default=Disabled
@@ -169,6 +177,10 @@ lilygo_tembed_plus.menu.UploadMode.cdc.upload.wait_for_upload_port=true
 lilygo_tembed_plus.menu.PartitionScheme.app3M_fat9M_16MB=16M Flash (3MB APP/9.9MB FATFS)
 lilygo_tembed_plus.menu.PartitionScheme.app3M_fat9M_16MB.build.partitions=app3M_fat9M_16MB
 lilygo_tembed_plus.menu.PartitionScheme.app3M_fat9M_16MB.upload.maximum_size=3145728
+lilygo_tembed_plus.menu.PartitionScheme.factory8M=16M Flash (8MB Factory, no OTA)
+lilygo_tembed_plus.menu.PartitionScheme.factory8M.build.partitions=factory8M
+lilygo_tembed_plus.menu.PartitionScheme.factory8M.build.custom_partitions=factory8M
+lilygo_tembed_plus.menu.PartitionScheme.factory8M.upload.maximum_size=8388608
 lilygo_tembed_plus.menu.PartitionScheme.fatflash=16M Flash (2MB APP/12.5MB FATFS)
 lilygo_tembed_plus.menu.PartitionScheme.fatflash.build.partitions=ffat
 lilygo_tembed_plus.menu.PartitionScheme.fatflash.upload.maximum_size=2097152
@@ -227,3 +239,5 @@ lilygo_tembed_plus.menu.DebugLevel.verbose.build.code_debug=5
 lilygo_tembed_plus.menu.EraseFlash.none=Disabled
 lilygo_tembed_plus.menu.EraseFlash.all=Enabled
 lilygo_tembed_plus.menu.EraseFlash.all.upload.erase_cmd=-e
+
+

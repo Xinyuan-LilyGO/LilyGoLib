@@ -55,22 +55,22 @@
 9. Open `File` > `Examples` > `LilyGoLib` > `helloworld`.
 10. Configure the options under `Tools` as shown below.
 
-    | Arduino IDE Setting                  | Value                                 |
-    | ------------------------------------ | ------------------------------------- |
-    | Board                                | **LilyGo T-Embed-Plus V2**            |
-    | Port                                 | Your port                             |
-    | USB CDC On Boot                      | Enabled                               |
-    | CPU Frequency                        | 240 MHz (WiFi)                        |
-    | Core Debug Level                     | None                                  |
-    | USB DFU On Boot                      | Disabled                              |
-    | Erase All Flash Before Sketch Upload | Disabled                              |
-    | Events Run On                        | Core 1                                |
-    | Arduino Runs On                      | Core 1                                |
-    | USB Firmware MSC On Boot             | Disabled                              |
-    | Partition Scheme                     | 16M Flash (3MB APP/9.9MB FATFS)       |
-    | Upload Mode                          | UART0 / Hardware CDC                  |
-    | Upload Speed                         | 921600                                |
-    | USB Mode                             | Hardware CDC and JTAG                 |
+    | Arduino IDE Setting                  | Value                           |
+    | ------------------------------------ | ------------------------------- |
+    | Board                                | **LilyGo T-Embed-Plus V2**      |
+    | Port                                 | Your port                       |
+    | USB CDC On Boot                      | Enabled                         |
+    | CPU Frequency                        | 240 MHz (WiFi)                  |
+    | Core Debug Level                     | None                            |
+    | USB DFU On Boot                      | Disabled                        |
+    | Erase All Flash Before Sketch Upload | Disabled                        |
+    | Events Run On                        | Core 1                          |
+    | Arduino Runs On                      | Core 1                          |
+    | USB Firmware MSC On Boot             | Disabled                        |
+    | Partition Scheme                     | 16M Flash (8MB Factory, no OTA) |
+    | Upload Mode                          | UART0 / Hardware CDC            |
+    | Upload Speed                         | 921600                          |
+    | USB Mode                             | Hardware CDC and JTAG           |
 
 11. Select the device under `Tools` > `Port`.
 12. Click **Upload** and wait for compilation and flashing to finish.

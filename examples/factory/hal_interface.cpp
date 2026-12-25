@@ -9,6 +9,10 @@
  */
 #include <LilyGoLog.h>
 #include "hal_interface.h"
+#include "factory_features.h"
+#if FACTORY_HAS_XIAOZHI
+#include "src/xiaozhi/PagerVoice.h"
+#endif
 #include <math.h>
 #include <time.h>
 #include <stdlib.h>
@@ -3218,12 +3222,10 @@ void hw_get_wifi_scan_result(vector < wifi_scan_params_t > &list)
 
 void hw_set_wifi_connect(wifi_conn_params_t &params)
 {
-    LILYGO_LOG_PRINTF("hw_set_wifi_connect:ssid:<%s> password <%s>\n", params.ssid, params.password);
 #ifdef ARDUINO
     String ssid = params.ssid;
     String password = params.password;
     LILYGO_LOG_PRINT("SSID :"); LILYGO_LOG_PRINTLN(ssid);
-    LILYGO_LOG_PRINT("PWD :"); LILYGO_LOG_PRINTLN(password);
     WiFi.begin(ssid, password);
 #endif
 }
@@ -3850,6 +3852,9 @@ bool hw_adapter_is_connected()
 void hw_sleep()
 {
 #ifdef ARDUINO
+#if FACTORY_HAS_XIAOZHI
+    PagerVoice::suspendForSleep();
+#endif
 #if !defined(EXCLUDE_T_EMBED_LED)
     ui_t_embed_ws2812_suspend();
 #endif
@@ -3868,6 +3873,9 @@ void hw_sleep()
     }
     instance.decrementBrightness(0, 5, false);
     instance.sleep();
+#if FACTORY_HAS_XIAOZHI
+    PagerVoice::resumeFromSleep();
+#endif
 #endif
 }
 
