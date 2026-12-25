@@ -1,6 +1,10 @@
 ![LilyGoLib Factory UI on seven LilyGO devices, each with a different home screen theme](./.github/assets/factory-ui/lilygolib-factory.webp)
 
 <p align="center">
+  <a href="https://xinyuan-lilygo.github.io/LilyGoLib/web-flasher/"><img src="https://img.shields.io/badge/Flash_Firmware_Online-0969DA?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Flash firmware online with LilyGo Flash Lab" width="268"/></a>
+</p>
+
+<p align="center">
   <strong>LilyGoLib</strong> provides a common API for displays, audio, radios and sensors on LilyGO ESP32 boards.
 </p>
 
