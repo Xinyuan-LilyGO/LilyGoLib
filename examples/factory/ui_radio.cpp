@@ -508,7 +508,7 @@ void ui_radio_enter(lv_obj_t *parent)
 
     page_container = ui_create_app_page(parent, "Radio", back_event_handler);
 
-    if (!(HW_RADIO_ONLINE & hw_get_device_online())) {
+    if (!(HW_RADIO_ONLINE & hw_get_available_devices())) {
         lv_obj_t *card = ui_create_card(page_container, NULL);
         lv_obj_t *label = lv_label_create(card);
         lv_label_set_text(label, "Radio module not detected!");

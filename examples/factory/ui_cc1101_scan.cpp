@@ -125,7 +125,7 @@ static void reset_shared_snapshot(uint8_t range)
 
 static int16_t configure_radio(float frequency)
 {
-    if (!(hw_get_device_online() & HW_RADIO_ONLINE)) return RADIOLIB_ERR_CHIP_NOT_FOUND;
+    if (!(hw_get_available_devices() & HW_RADIO_ONLINE)) return RADIOLIB_ERR_CHIP_NOT_FOUND;
     if (!instance.lockSPI(pdMS_TO_TICKS(200))) return RADIOLIB_ERR_SPI_CMD_TIMEOUT;
 
     int16_t state = radio.standby();

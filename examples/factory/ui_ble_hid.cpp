@@ -90,7 +90,7 @@ static void make_hid_device_name(char *name, size_t name_size)
 static bool keyboard_available()
 {
 #if FACTORY_HAS_KEYBOARD
-    return (hw_get_device_online() & HW_KEYBOARD_ONLINE) != 0;
+    return (hw_get_available_devices() & HW_KEYBOARD_ONLINE) != 0;
 #else
     return false;
 #endif

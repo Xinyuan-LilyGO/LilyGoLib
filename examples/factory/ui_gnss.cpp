@@ -770,7 +770,7 @@ static void back_event_handler(lv_event_t *e)
 
 static bool check_gnss_available(void)
 {
-    return (hw_get_device_online() & HW_GPS_ONLINE);
+    return (hw_get_available_devices() & HW_GPS_ONLINE);
 }
 
 static void gnss_unavailable_msgbox_cb(lv_event_t *e)

@@ -2571,7 +2571,7 @@ void hw_get_date_time(char *param, size_t param_size)
     static struct tm last_timeinfo;
     struct tm timeinfo;
 #if FACTORY_HAS_RTC
-    if (hw_get_device_online() & HW_RTC_ONLINE) {
+    if (hw_get_available_devices() & HW_RTC_ONLINE) {
         instance.rtc.getDateTime(&timeinfo);
         snprintf(param, param_size, "%04d/%02d/%02d %02d:%02d:%02d", timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday,
                  timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
@@ -2616,7 +2616,7 @@ void hw_get_date_time(struct tm &timeinfo)
     memset(&timeinfo, 0, sizeof(timeinfo));
 #ifdef ARDUINO
 #if FACTORY_HAS_RTC
-    if (hw_get_device_online() & HW_RTC_ONLINE) {
+    if (hw_get_available_devices() & HW_RTC_ONLINE) {
         instance.rtc.getDateTime(&timeinfo);
         return;
     }
@@ -2642,7 +2642,7 @@ bool hw_set_date_time(const struct tm &timeinfo)
 
 #ifdef ARDUINO
 #if FACTORY_HAS_RTC
-    if (hw_get_device_online() & HW_RTC_ONLINE) {
+    if (hw_get_available_devices() & HW_RTC_ONLINE) {
         instance.rtc.setDateTime(next);
         instance.rtc.hwClockRead();
         return true;
@@ -2662,7 +2662,7 @@ bool hw_write_rtc_from_system_time()
 {
 #ifdef ARDUINO
 #if FACTORY_HAS_RTC
-    if (!(hw_get_device_online() & HW_RTC_ONLINE)) {
+    if (!(hw_get_available_devices() & HW_RTC_ONLINE)) {
         return false;
     }
     instance.rtc.hwClockWrite();
@@ -2777,7 +2777,7 @@ float hw_get_sd_size()
 #if defined(ARDUINO)
 
 #if defined(HAS_SD_CARD_SOCKET)
-    uint32_t online_mask = hw_get_device_online();
+    uint32_t online_mask = hw_get_available_devices();
     if (!(online_mask & HW_SD_ONLINE)) {
         return 0.0;
     }
@@ -2933,7 +2933,7 @@ bool hw_get_gps_info(gps_params_t &param)
             time_t utc_timestamp;
             if (gps_utc_to_epoch(utc_tm, utc_timestamp)) {
 #if FACTORY_HAS_RTC
-                bool rtc_online = (hw_get_device_online() & HW_RTC_ONLINE) != 0;
+                bool rtc_online = (hw_get_available_devices() & HW_RTC_ONLINE) != 0;
                 if (rtc_online) {
                     struct tm local_tm = utc_tm;
                     instance.rtc.convertUtcToTimezone(local_tm, timezone_offset_sec + daylight_offset_sec);
@@ -3061,14 +3061,84 @@ uint32_t hw_get_device_online()
 #ifdef ARDUINO
     return instance.getDeviceProbe();
 #else
-    uint32_t hw_online =   HW_TOUCH_ONLINE | HW_DRV_ONLINE | HW_PMU_ONLINE;
+    /* Native builds have no physical probe. Application availability is
+     * provided by hw_get_available_devices() from the board preset. */
+    return 0;
+#endif
+}
+
+static uint32_t hw_get_simulator_capabilities()
+{
+    uint32_t capabilities = HW_DRV_ONLINE | HW_PSRAM_ONLINE;
 #if FACTORY_HAS_RADIO
-    hw_online |= HW_RADIO_ONLINE;
+    capabilities |= HW_RADIO_ONLINE;
 #endif
-#ifdef USING_INPUT_DEV_KEYBOARD
-    hw_online |= HW_KEYBOARD_ONLINE;
+#if FACTORY_HAS_TOUCH_INPUT
+    capabilities |= HW_TOUCH_ONLINE;
 #endif
-    return hw_online;
+#if FACTORY_HAS_POWER_MANAGE
+    capabilities |= HW_PMU_ONLINE;
+#endif
+#if FACTORY_HAS_RTC
+    capabilities |= HW_RTC_ONLINE;
+#endif
+#if FACTORY_HAS_GPS
+    capabilities |= HW_GPS_ONLINE;
+#endif
+#if FACTORY_HAS_SD
+    capabilities |= HW_SD_ONLINE;
+#endif
+#if FACTORY_HAS_NFC
+    capabilities |= HW_NFC_ONLINE;
+#endif
+#if FACTORY_HAS_BHI260
+    capabilities |= HW_BHI260AP_ONLINE;
+#endif
+#if FACTORY_HAS_KEYBOARD
+    capabilities |= HW_KEYBOARD_ONLINE;
+#endif
+#if FACTORY_HAS_GAUGE
+    capabilities |= HW_GAUGE_ONLINE;
+#endif
+#if FACTORY_HAS_EXPANDER
+    capabilities |= HW_EXPAND_ONLINE;
+#endif
+#if FACTORY_HAS_AUDIO_CODEC
+    capabilities |= HW_CODEC_ONLINE;
+#endif
+#if FACTORY_HAS_NRF24
+    capabilities |= HW_NRF24_ONLINE;
+#endif
+#if FACTORY_HAS_SI4735
+    capabilities |= HW_SI473X_ONLINE;
+#endif
+#if FACTORY_HAS_ENV_SENSOR
+    capabilities |= HW_BME280_ONLINE;
+#endif
+#if FACTORY_HAS_COMPASS
+    capabilities |= HW_MAGNETOMETER_ONLINE;
+#endif
+#if FACTORY_HAS_BMA423
+    capabilities |= HW_BMA_ONLINE;
+#endif
+#if FACTORY_HAS_QMI8658
+    capabilities |= HW_QMI8658_ONLINE;
+#endif
+#if FACTORY_HAS_LED_INDICATOR || FACTORY_HAS_WS2812_STRIP || FACTORY_HAS_T_EMBED_LED
+    capabilities |= HW_LED_INDIC_ONLINE;
+#endif
+#if FACTORY_HAS_PAW_A350
+    capabilities |= HW_PAW_A350_ONLINE;
+#endif
+    return capabilities;
+}
+
+uint32_t hw_get_available_devices()
+{
+#if FACTORY_SIMULATOR && !defined(ARDUINO)
+    return hw_get_simulator_capabilities();
+#else
+    return hw_get_device_online();
 #endif
 }
 
@@ -3378,7 +3448,7 @@ bool hw_is_sd_card_inserted()
     return instance.io.digitalRead(EXPANDS_SD_DET) == LOW;
 #elif defined(ARDUINO_T_DECK_V2) && defined(TCA_DIR_SD_DETECT)
 #if defined(USING_INPUT_DEV_KEYBOARD)
-    if (hw_get_device_online() & HW_KEYBOARD_ONLINE) {
+    if (hw_get_available_devices() & HW_KEYBOARD_ONLINE) {
         instance.kb.pinMode(TCA_DIR_SD_DETECT, INPUT_PULLUP);
         return instance.kb.digitalRead(TCA_DIR_SD_DETECT) == LOW;
     }
@@ -3439,7 +3509,7 @@ uint8_t hw_get_sd_mount_freq_list(uint32_t *freqs, uint8_t max_count)
 bool hw_mount_sd(uint32_t spi_freq)
 {
 #if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
-    if (hw_get_device_online() & HW_SD_UNAVAILABLE) {
+    if (hw_get_available_devices() & HW_SD_UNAVAILABLE) {
         LILYGO_LOG_PRINTLN("[SD] mount skipped, unavailable with detected hardware");
         return false;
     }
@@ -4692,13 +4762,15 @@ void hw_flush_keyboard()
 
 bool hw_has_keyboard()
 {
-    return hw_get_device_online() & HW_KEYBOARD_ONLINE;
+    return hw_get_available_devices() & HW_KEYBOARD_ONLINE;
 }
 
 bool hw_has_encoder()
 {
 #if defined(ARDUINO) && defined(USING_INPUT_DEV_ROTARY)
     return instance.hasEncoder();
+#elif FACTORY_SIMULATOR && !defined(ARDUINO)
+    return FACTORY_HAS_ROTARY != 0;
 #else
     return false;
 #endif
@@ -4755,7 +4827,7 @@ uint8_t hw_get_rotary_step_divider_max()
 
 bool hw_has_indicator_led()
 {
-    return hw_get_device_online() & HW_LED_INDIC_ONLINE;
+    return hw_get_available_devices() & HW_LED_INDIC_ONLINE;
 }
 
 const char *hw_get_expands_fw_version()
@@ -4773,6 +4845,8 @@ bool hw_has_otg_function()
 {
 #if defined(ARDUINO)
     return instance.hasOTG();;
+#elif FACTORY_SIMULATOR
+    return FACTORY_HAS_USB_MSC != 0;
 #else
     return false;
 #endif

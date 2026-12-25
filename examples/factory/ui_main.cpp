@@ -2625,7 +2625,7 @@ void setupGui()
 
 #if defined(ARDUINO_T_EMBED) && !defined(EXCLUDE_SI4735_RADIO_WF)
     extern app_t ui_t_embed_si4735_main;
-    if (hw_get_device_online() & HW_SI473X_ONLINE) {
+    if (hw_get_available_devices() & HW_SI473X_ONLINE) {
         register_app("Radio", &img_si4735, &ui_t_embed_si4735_main);
     }
 #elif !defined(EXCLUDE_SI4735_RADIO_WF)
@@ -2680,7 +2680,7 @@ void setupGui()
 #elif (defined(ARDUINO_TWATCH_BASE) || defined(ARDUINO_T_EMBED_PLUS)) && \
       !defined(EXCLUDE_PN532)
     extern app_t ui_nfc_menu_main;
-    if (hw_get_device_online() & HW_NFC_ONLINE) {
+    if (hw_get_available_devices() & HW_NFC_ONLINE) {
         register_app("NFC", &img_nfc, &ui_nfc_menu_main);
     }
 #endif
@@ -2839,7 +2839,7 @@ void setupGui()
     register_app("Monitor", &img_monitoring, &ui_monitor_main);
 
 #if !defined(EXCLUDE_DRV2605)
-    if (hw_get_device_online() & HW_DRV_ONLINE) {
+    if (hw_get_available_devices() & HW_DRV_ONLINE) {
         register_app("Vibration", &img_vibration, &ui_vibration_main);
     }
 #endif

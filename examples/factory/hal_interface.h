@@ -120,9 +120,12 @@ typedef enum {
 #define HW_NRF24_ONLINE             (_BV(14))
 #define HW_SI473X_ONLINE            (_BV(15))
 #define HW_BME280_ONLINE            (_BV(16))
-#define NO_HW_MAG                   (_BV(17))
-#define HW_QMI8658_ONLINE           (_BV(18))
-#define HW_LED_INDIC_ONLINE         (_BV(19))
+#define HW_MAGNETOMETER_ONLINE      (_BV(17))
+#define HW_BMA_ONLINE               (_BV(18))
+#define HW_QMI8658_ONLINE           (_BV(19))
+#define HW_LED_INDIC_ONLINE         (_BV(20))
+#define HW_PAW_A350_ONLINE          (_BV(21))
+#define NO_HW_MAG                   HW_MAGNETOMETER_ONLINE
 #define HW_SD_UNAVAILABLE           (_BV(22))
 
 #else
@@ -725,6 +728,14 @@ void hw_gps_detach_pps();
  * @return A 32-bit unsigned integer representing the online status of the hardware devices.
  */
 uint32_t hw_get_device_online();
+
+/**
+ * @brief Get the devices available to Factory applications.
+ *
+ * Arduino builds return the runtime hardware probe. Desktop simulator builds
+ * return the board capability preset selected by the simulator environment.
+ */
+uint32_t hw_get_available_devices();
 
 /**
  * @brief Get the runtime LoRa hardware presence result.

@@ -354,7 +354,7 @@ static bool check_sensor_available(void)
 #if FACTORY_SIMULATOR
     return true;
 #else
-    return (hw_get_device_online() & HW_PAW_A350_ONLINE);
+    return (hw_get_available_devices() & HW_PAW_A350_ONLINE);
 #endif
 }
 

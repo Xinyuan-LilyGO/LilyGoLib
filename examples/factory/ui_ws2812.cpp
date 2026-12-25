@@ -1062,7 +1062,7 @@ static void expression_imu_timer_cb(lv_timer_t *t)
 static bool expression_motion_sensor_online(void)
 {
 #if !defined(EXCLUDE_IMU)
-    uint32_t online = hw_get_device_online();
+    uint32_t online = hw_get_available_devices();
 #if defined(HW_BHI260AP_ONLINE)
     if (online & HW_BHI260AP_ONLINE) {
         return true;
@@ -1086,7 +1086,7 @@ static void start_expression_imu_process(void)
 {
 #if !defined(EXCLUDE_IMU)
     if (!expression_imu_registered && expression_motion_sensor_online()) {
-        uint32_t online = hw_get_device_online();
+        uint32_t online = hw_get_available_devices();
         hw_register_imu_process();
         expression_imu_registered = true;
         reset_expression_motion_tracking();

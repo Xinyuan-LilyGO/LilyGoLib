@@ -70,7 +70,7 @@ static compass_cal_state_t cal_state;
 
 static bool check_sensor_available(void)
 {
-    return (hw_get_device_online() & HW_MAGNETOMETER_ONLINE);
+    return (hw_get_available_devices() & HW_MAGNETOMETER_ONLINE);
 }
 
 static float min_float(float a, float b)

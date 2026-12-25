@@ -226,7 +226,7 @@ void hw_nrf24_begin()
 
 bool hw_has_nrf24()
 {
-    if (!(hw_get_device_online() & HW_NRF24_ONLINE)) {
+    if (!(hw_get_available_devices() & HW_NRF24_ONLINE)) {
         return false;
     }
 #if defined(ARDUINO_T_EMBED_PLUS_V2)

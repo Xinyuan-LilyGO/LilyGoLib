@@ -914,7 +914,7 @@ static void stop_radio_session(void)
     }
     stop_auto_tx_timer();
     session_mode = LORA_SESSION_LISTEN;
-    if (HW_RADIO_ONLINE & hw_get_device_online()) {
+    if (HW_RADIO_ONLINE & hw_get_available_devices()) {
         hw_set_radio_default();
     }
 }
@@ -2487,7 +2487,7 @@ void ui_lora_hub_enter(lv_obj_t *parent)
     lv_obj_set_style_pad_top(page_container, LORA_HUB_ULTRA_TOP_PAD, 0);
 #endif
 
-    if (!(HW_RADIO_ONLINE & hw_get_device_online())) {
+    if (!(HW_RADIO_ONLINE & hw_get_available_devices())) {
         lv_obj_t *card = ui_create_card(page_container, NULL);
         lv_obj_t *label = lv_label_create(card);
         lv_label_set_text(label, "Radio module not detected.");

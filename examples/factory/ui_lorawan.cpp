@@ -687,13 +687,13 @@ static void reset_node(void)
 
 static bool check_radio_available(void)
 {
-    return (hw_get_device_online() & HW_RADIO_ONLINE);
+    return (hw_get_available_devices() & HW_RADIO_ONLINE);
 }
 
 static bool lorawan_bme_available(void)
 {
 #if defined(USING_BME280)
-    return (hw_get_device_online() & HW_BME280_ONLINE);
+    return (hw_get_available_devices() & HW_BME280_ONLINE);
 #else
     return false;
 #endif
@@ -702,7 +702,7 @@ static bool lorawan_bme_available(void)
 static bool lorawan_gps_available(void)
 {
 #if !defined(EXCLUDE_GPS)
-    return (hw_get_device_online() & HW_GPS_ONLINE);
+    return (hw_get_available_devices() & HW_GPS_ONLINE);
 #else
     return false;
 #endif
@@ -749,7 +749,7 @@ static int16_t prepare_radio_locked(void)
 
     radio.standby();
 
-    if (!(hw_get_device_online() & HW_RADIO_ONLINE)) {
+    if (!(hw_get_available_devices() & HW_RADIO_ONLINE)) {
         return RADIOLIB_ERR_CHIP_NOT_FOUND;
     }
     return RADIOLIB_ERR_NONE;
@@ -1361,7 +1361,7 @@ static void update_join_labels(void)
         set_label(labels.fcnt, "--");
     }
     snprintf(buf, sizeof(buf), "%s %s", USING_RADIO_NAME,
-             (hw_get_device_online() & HW_RADIO_ONLINE) ? "Online" : "Offline");
+             (hw_get_available_devices() & HW_RADIO_ONLINE) ? "Online" : "Offline");
     set_label(labels.radio, buf);
 }
 
@@ -1536,7 +1536,7 @@ static void cleanup(void)
         store.end();
         store_open = false;
     }
-    if (hw_get_device_online() & HW_RADIO_ONLINE) {
+    if (hw_get_available_devices() & HW_RADIO_ONLINE) {
         radio.standby();
     }
     if (page_container) {

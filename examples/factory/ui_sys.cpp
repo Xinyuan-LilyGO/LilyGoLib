@@ -830,7 +830,7 @@ static bool run_sys_deferred_step()
         sys_deferred_card = ui_create_card(page_container, "Devices");
         sys_deferred_device_index = 0;
         sys_deferred_device_count = hw_get_devices_nums();
-        sys_deferred_device_mask = hw_get_device_online();
+        sys_deferred_device_mask = hw_get_available_devices();
         sys_deferred_step = UI_SYS_BUILD_DEVICES_ROWS;
         break;
 
