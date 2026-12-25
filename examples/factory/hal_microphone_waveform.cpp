@@ -6,6 +6,8 @@
 #include "hal_interface.h"
 
 #include <string.h>
+#include <math.h>
+#include <lvgl.h>
 
 #if defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE) && !defined(ARDUINO_T_DECK) && !defined(ARDUINO_T_EMBED)
 #include <LilyGoLib.h>
@@ -60,9 +62,30 @@ static void extract_waveform(uint8_t slot, int16_t *samples, uint16_t *level)
 }
 #endif
 
+#if FACTORY_SIMULATOR && !defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE)
+static bool s_simulator_running = false;
+static uint32_t s_simulator_read_count = 0;
+
+static void fill_simulator_waveform(MicrophoneWaveformData *waveform_data)
+{
+    const float phase = static_cast<float>(lv_tick_get() % 2400U) / 2400.0f;
+    const float cycle = phase * 6.28318530718f;
+    waveform_data->channels = 1;
+    waveform_data->level[0] = static_cast<uint16_t>(900 + 500 * (1.0f + sinf(cycle * 2.0f)));
+    for (uint8_t i = 0; i < MIC_WAVEFORM_SAMPLES; ++i) {
+        const float sample_phase = cycle + static_cast<float>(i) * 0.55f;
+        waveform_data->samples[0][i] = static_cast<int16_t>(sinf(sample_phase) * waveform_data->level[0]);
+    }
+}
+#endif
+
 bool hw_set_mic_waveform_start()
 {
-#if defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE) && !defined(ARDUINO_T_DECK) && !defined(ARDUINO_T_EMBED)
+#if FACTORY_SIMULATOR && !defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE)
+    s_simulator_running = true;
+    s_simulator_read_count = 0;
+    return true;
+#elif defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE) && !defined(ARDUINO_T_DECK) && !defined(ARDUINO_T_EMBED)
     AudioInputIf *mic = instance.getAudioInput();
     if (!mic) {
         LILYGO_LOG_E("Audio input is unavailable");
@@ -85,7 +108,9 @@ bool hw_set_mic_waveform_start()
 
 void hw_set_mic_waveform_stop()
 {
-#if defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE) && !defined(ARDUINO_T_DECK) && !defined(ARDUINO_T_EMBED)
+#if FACTORY_SIMULATOR && !defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE)
+    s_simulator_running = false;
+#elif defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE) && !defined(ARDUINO_T_DECK) && !defined(ARDUINO_T_EMBED)
     if (!s_running) return;
     AudioInputIf *mic = instance.getAudioInput();
     if (mic) mic->close();
@@ -98,7 +123,12 @@ bool hw_audio_get_waveform_data(MicrophoneWaveformData *waveform_data)
     if (!waveform_data) return false;
     memset(waveform_data, 0, sizeof(*waveform_data));
 
-#if defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE) && !defined(ARDUINO_T_DECK) && !defined(ARDUINO_T_EMBED)
+#if FACTORY_SIMULATOR && !defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE)
+    if (!s_simulator_running) return false;
+    fill_simulator_waveform(waveform_data);
+    ++s_simulator_read_count;
+    return true;
+#elif defined(ARDUINO) && !defined(EXCLUDE_MICROPHONE) && !defined(ARDUINO_T_DECK) && !defined(ARDUINO_T_EMBED)
     AudioInputIf *mic = instance.getAudioInput();
     size_t read_size = MIC_WAVEFORM_CAPTURE_FRAMES * s_channels * sizeof(int16_t);
     if (!mic || !s_running ||

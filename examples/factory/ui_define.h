@@ -23,6 +23,23 @@
 #ifndef ARDUINO
 /* Arduino-compatible clock helper for native SDL builds. */
 static inline uint32_t millis(void) { return lv_tick_get(); }
+
+/*
+ * Native simulator builds do not include LilyGoEventManage.h.  Keep the
+ * numeric values used by the Arduino event ABI so board-specific pages can
+ * share their callbacks without introducing host-only board headers.
+ */
+enum {
+    BUTTON_LEFT = 0,
+    BUTTON_CENTER = 1,
+    BUTTON_RIGHT = 2,
+    BUTTON_EVENT_NONE = 0,
+    BUTTON_EVENT_RELEASED = 1,
+    BUTTON_EVENT_PRESSED = 2,
+    BUTTON_EVENT_CLICK = 3,
+    BUTTON_EVENT_LONG_PRESSED = 4,
+    BUTTON_EVENT_DOUBLE_CLICK = 5,
+};
 #endif
 #include <stdio.h>
 #include <vector>
@@ -304,7 +321,8 @@ lv_obj_t *create_menu(lv_obj_t *parent, lv_event_cb_t event_cb);
 lv_obj_t *create_radius_button(lv_obj_t *parent, const void *image, lv_event_cb_t event_cb, void* user_data);
 
 /* ── New card-style UI components ── */
-lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t back_cb);
+lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t back_cb,
+                             bool enable_keyboard_back_navigation = true);
 /**
  * @brief Append a themed icon action to the right of an app page's navigation bar.
  * @param content Content returned by ui_create_app_page().
