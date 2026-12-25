@@ -233,10 +233,12 @@ bool hw_has_nrf24()
     // V2 shares the nRF24 CE/CS pins with the C5 UART. Keep this transition in
     // the board adapter so every Factory nRF24 entry uses the correct GPIO
     // matrix and XL9555 route without duplicating pin setup in each page.
+#if defined(ARDUINO)
     if (!instance.selectNRF24Path()) {
         LILYGO_LOG_E("[NRF24] failed to select V2 nRF24 path");
         return false;
     }
+#endif
 #endif
     return true;
 }

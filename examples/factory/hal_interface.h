@@ -2379,7 +2379,7 @@ void hw_set_usb_rf_switch(bool to_usb);
 #ifndef FACTORY_HAS_AUDIO_OUT
 #if defined(USING_AUDIO_CODEC) || defined(USING_PCM_AMPLIFIER) || defined(ARDUINO_TWATCH_2020_V3) || \
     defined(ARDUINO_T_WATCH_S3) || defined(ARDUINO_T_WATCH_S3_ULTRA) || defined(ARDUINO_T_LORA_PAGER) || \
-    defined(ARDUINO_T_DECK_V2) || defined(ARDUINO_T_DECK) || \
+    defined(ARDUINO_T_DECK_V2) || defined(ARDUINO_T_DECK) || defined(ARDUINO_T_EMBED) || \
     defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2)
 #define FACTORY_HAS_AUDIO_OUT          1
 #else
@@ -2391,7 +2391,7 @@ void hw_set_usb_rf_switch(bool to_usb);
 #if defined(USING_AUDIO_CODEC) || defined(USING_ES7210) || defined(USING_PDM_MICROPHONE) || \
     defined(ARDUINO_TWATCH_2020_V3) || \
     defined(ARDUINO_T_WATCH_S3) || defined(ARDUINO_T_WATCH_S3_ULTRA) || defined(ARDUINO_T_LORA_PAGER) || \
-    defined(ARDUINO_T_DECK_V2) || defined(ARDUINO_T_DECK) || \
+    defined(ARDUINO_T_DECK_V2) || defined(ARDUINO_T_DECK) || defined(ARDUINO_T_EMBED) || \
     defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2)
 #define FACTORY_HAS_AUDIO_IN           1
 #else
@@ -2416,7 +2416,8 @@ void hw_set_usb_rf_switch(bool to_usb);
 #ifndef FACTORY_HAS_POWER_MANAGE
 #if defined(USING_PMU_MANAGE) || defined(USING_PPM_MANAGE) || defined(ARDUINO_TWATCH_BASE) || \
     defined(ARDUINO_TWATCH_2020_V3) || defined(ARDUINO_T_WATCH_S3) || defined(ARDUINO_T_WATCH_S3_ULTRA) || \
-    defined(ARDUINO_T_LORA_PAGER) || defined(ARDUINO_T_DECK_V2)
+    defined(ARDUINO_T_LORA_PAGER) || defined(ARDUINO_T_DECK_V2) || \
+    defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2)
 #define FACTORY_HAS_POWER_MANAGE       1
 #else
 #define FACTORY_HAS_POWER_MANAGE       0
@@ -2504,7 +2505,8 @@ void hw_set_usb_rf_switch(bool to_usb);
 
 #ifndef FACTORY_HAS_SD
 #if defined(HAS_SD_CARD_SOCKET) || defined(ARDUINO_TWATCH_BASE) || defined(ARDUINO_T_WATCH_S3_ULTRA) || \
-    defined(ARDUINO_T_LORA_PAGER) || defined(ARDUINO_T_DECK_V2)
+    defined(ARDUINO_T_LORA_PAGER) || defined(ARDUINO_T_DECK_V2) || defined(ARDUINO_T_EMBED) || \
+    defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2)
 #define FACTORY_HAS_SD                 1
 #else
 #define FACTORY_HAS_SD                 0
@@ -2557,7 +2559,7 @@ void hw_set_usb_rf_switch(bool to_usb);
 
 #ifndef FACTORY_HAS_WS2812_STRIP
 #if defined(USING_WS2812_STRIP) || defined(ARDUINO_T_LORA_PAGER) || \
-    defined(ARDUINO_T_VIBE_PAGER)
+    defined(ARDUINO_T_VIBE_PAGER) || defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2)
 #define FACTORY_HAS_WS2812_STRIP       1
 #else
 #define FACTORY_HAS_WS2812_STRIP       0
@@ -2583,11 +2585,20 @@ void hw_set_usb_rf_switch(bool to_usb);
 #endif
 
 #ifndef FACTORY_HAS_NFC
-#if defined(USING_ST25R3916) || defined(ARDUINO_T_EMBED_PLUS_V2) || \
+#if defined(USING_ST25R3916) || defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2) || \
     defined(ARDUINO_T_WATCH_S3_ULTRA) || defined(ARDUINO_T_LORA_PAGER)
 #define FACTORY_HAS_NFC                1
 #else
 #define FACTORY_HAS_NFC                0
+#endif
+
+#ifndef FACTORY_HAS_NFC_EMULATION
+#if defined(USING_ST25R3916) || defined(ARDUINO_T_EMBED_PLUS_V2) || \
+    defined(ARDUINO_T_WATCH_S3_ULTRA) || defined(ARDUINO_T_LORA_PAGER)
+#define FACTORY_HAS_NFC_EMULATION 1
+#else
+#define FACTORY_HAS_NFC_EMULATION 0
+#endif
 #endif
 #endif
 
@@ -2664,7 +2675,7 @@ void hw_set_usb_rf_switch(bool to_usb);
 
 #ifndef FACTORY_HAS_IR_TX
 #if defined(USING_IR_REMOTE) || defined(ARDUINO_TWATCH_2020_V3) || defined(ARDUINO_T_WATCH_S3) || \
-    defined(USING_IR_TRANSMITTER)
+    defined(USING_IR_TRANSMITTER) || defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2)
 #define FACTORY_HAS_IR_TX              1
 #else
 #define FACTORY_HAS_IR_TX              0
@@ -2672,7 +2683,7 @@ void hw_set_usb_rf_switch(bool to_usb);
 #endif
 
 #ifndef FACTORY_HAS_IR_RX
-#if defined(USING_IR_RECEIVER)
+#if defined(USING_IR_RECEIVER) || defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2)
 #define FACTORY_HAS_IR_RX              1
 #else
 #define FACTORY_HAS_IR_RX              0
@@ -2768,8 +2779,11 @@ void hw_set_usb_rf_switch(bool to_usb);
 #endif
 
 #if FACTORY_HAS_NFC
+#if defined(USING_ST25R3916) || defined(ARDUINO_T_EMBED_PLUS_V2) || \
+    defined(ARDUINO_T_WATCH_S3_ULTRA) || defined(ARDUINO_T_LORA_PAGER)
 #ifndef USING_ST25R3916
 #define USING_ST25R3916
+#endif
 #endif
 #endif
 
@@ -2919,12 +2933,14 @@ void hw_set_usb_rf_switch(bool to_usb);
 #endif
 #endif
 
-#if !FACTORY_HAS_NFC
+#if !FACTORY_HAS_NFC || (defined(ARDUINO_T_EMBED_PLUS) && !defined(ARDUINO_T_EMBED_PLUS_V2))
 #ifndef EXCLUDE_NFC
 #define EXCLUDE_NFC
 #endif
+#if !FACTORY_HAS_NFC_EMULATION
 #ifndef EXCLUDE_NFC_EMULATION
 #define EXCLUDE_NFC_EMULATION
+#endif
 #endif
 #endif
 

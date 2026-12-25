@@ -13,9 +13,9 @@
 
 #ifdef ARDUINO_LILYGO_LORA_CC1101
 
-
-#include <LilyGoLib.h>
 #include <string.h>
+#ifdef ARDUINO
+#include <LilyGoLib.h>
 
 static EventGroupHandle_t radioEvent = NULL;
 static uint32_t last_send_millis = 0;
@@ -23,6 +23,7 @@ static uint32_t last_rx_diagnostic_millis = 0;
 static int16_t last_tx_state = 0;
 static volatile uint32_t rx_irq_count = 0;
 static volatile uint32_t tx_irq_count = 0;
+#endif
 
 #define LORA_RX_ISR_FLAG               _BV(0)
 #define LORA_TX_ISR_FLAG               _BV(1)
@@ -44,6 +45,7 @@ static void hw_log_cc1101_step(const char *step, int16_t state)
     LILYGO_LOG_PRINTF("[CC1101][CFG] %-22s state=%d\n", step, state);
 }
 
+#ifdef ARDUINO
 static void IRAM_ATTR hw_radio_rx_isr()
 {
     if (!radioEvent) {
@@ -77,9 +79,11 @@ static void IRAM_ATTR hw_radio_tx_isr()
         portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
     }
 }
+#endif
 
 void hw_radio_begin()
 {
+#ifdef ARDUINO
     radioEvent = xEventGroupCreate();
 
     // T-Embed-Plus routes GDO0 to the packet IRQ and GDO2 to the packet
@@ -92,6 +96,7 @@ void hw_radio_begin()
                       LORA_IRQ, LORA_BUSY);
     LILYGO_LOG_PRINTF("[CC1101][IRQ] initial levels GDO0=%d GDO2=%d\n",
                       digitalRead(LORA_IRQ), digitalRead(LORA_BUSY));
+#endif
 }
 
 int16_t hw_set_radio_params(radio_params_t &params)

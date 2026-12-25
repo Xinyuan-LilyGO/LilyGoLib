@@ -5,7 +5,8 @@
  */
 #include "ui_define.h"
 
-#if defined(ARDUINO_T_EMBED) && !defined(EXCLUDE_SI4735_RADIO_WF)
+#if defined(ARDUINO_T_EMBED) && !defined(EXCLUDE_SI4735_RADIO_WF) && \
+    (defined(ARDUINO) || (defined(FACTORY_SIMULATOR) && FACTORY_SIMULATOR))
 
 LV_FONT_DECLARE(font_alibaba_24);
 

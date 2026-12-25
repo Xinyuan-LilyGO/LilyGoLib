@@ -6,7 +6,7 @@
  */
 #include "ui_define.h"
 
-#if defined(ARDUINO)
+#if defined(ARDUINO) || (defined(FACTORY_SIMULATOR) && FACTORY_SIMULATOR)
 
 static lv_obj_t *nfc_page = nullptr;
 static lv_obj_t *nfc_parent = nullptr;
@@ -15,11 +15,11 @@ static ui_nfc_child_back_cb_t nfc_child_back_cb = nullptr;
 static void show_nfc_menu();
 static void return_to_nfc_menu();
 
-#if !defined(EXCLUDE_NFC) && !defined(ARDUINO_T_EMBED_PLUS)
+#if !defined(EXCLUDE_NFC) && !defined(ARDUINO_T_EMBED_PLUS) && defined(ARDUINO)
 extern app_t ui_nfc_main;
 #endif
 
-#if defined(ARDUINO_TWATCH_BASE) || defined(ARDUINO_T_EMBED_PLUS)
+#if defined(ARDUINO) && (defined(ARDUINO_TWATCH_BASE) || defined(ARDUINO_T_EMBED_PLUS))
 #if !defined(EXCLUDE_PN532)
 extern app_t ui_pn532_main;
 extern app_t ui_pn532_write_main;
@@ -61,48 +61,64 @@ static void unavailable(const char *name)
 
 static app_t *read_app()
 {
+#if defined(FACTORY_SIMULATOR) && FACTORY_SIMULATOR && !defined(ARDUINO)
+    return nullptr;
+#else
 #if (defined(ARDUINO_TWATCH_BASE) || defined(ARDUINO_T_EMBED_PLUS)) && \
     !defined(EXCLUDE_PN532)
-    if (hw_get_device_online() & HW_NFC_ONLINE) {
+    if (hw_get_available_devices() & HW_NFC_ONLINE) {
         return &ui_pn532_main;
     }
 #endif
-#if !defined(EXCLUDE_NFC) && !defined(ARDUINO_T_EMBED_PLUS)
+#if !defined(EXCLUDE_NFC) && !defined(ARDUINO_T_EMBED_PLUS) && defined(ARDUINO)
     return &ui_nfc_main;
 #else
     return nullptr;
+#endif
 #endif
 }
 
 static app_t *write_app()
 {
+#if defined(FACTORY_SIMULATOR) && FACTORY_SIMULATOR && !defined(ARDUINO)
+    return nullptr;
+#else
 #if (defined(ARDUINO_TWATCH_BASE) || defined(ARDUINO_T_EMBED_PLUS)) && \
     !defined(EXCLUDE_PN532)
-    if (hw_get_device_online() & HW_NFC_ONLINE) {
+    if (hw_get_available_devices() & HW_NFC_ONLINE) {
         return &ui_pn532_write_main;
     }
+#endif
 #endif
     return nullptr;
 }
 
 static app_t *erase_app()
 {
+#if defined(FACTORY_SIMULATOR) && FACTORY_SIMULATOR && !defined(ARDUINO)
+    return nullptr;
+#else
 #if (defined(ARDUINO_TWATCH_BASE) || defined(ARDUINO_T_EMBED_PLUS)) && \
     !defined(EXCLUDE_PN532)
-    if (hw_get_device_online() & HW_NFC_ONLINE) {
+    if (hw_get_available_devices() & HW_NFC_ONLINE) {
         return &ui_pn532_erase_main;
     }
+#endif
 #endif
     return nullptr;
 }
 
 static app_t *copy_app()
 {
+#if defined(FACTORY_SIMULATOR) && FACTORY_SIMULATOR && !defined(ARDUINO)
+    return nullptr;
+#else
 #if (defined(ARDUINO_TWATCH_BASE) || defined(ARDUINO_T_EMBED_PLUS)) && \
     !defined(EXCLUDE_PN532)
-    if (hw_get_device_online() & HW_NFC_ONLINE) {
+    if (hw_get_available_devices() & HW_NFC_ONLINE) {
         return &ui_pn532_copy_main;
     }
+#endif
 #endif
     return nullptr;
 }

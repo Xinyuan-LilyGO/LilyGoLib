@@ -5449,11 +5449,11 @@ void hw_get_button_monitor_status(char *buffer, size_t size)
     if (!buffer || size == 0) {
         return;
     }
-#if defined(ARDUINO_T_EMBED_PLUS_V2)
+#if defined(ARDUINO) && defined(ARDUINO_T_EMBED_PLUS_V2)
     pinMode(USER_KEY, INPUT_PULLUP);
     snprintf(buffer, size, "IO6 %s", digitalRead(USER_KEY) == LOW ? "Pressed" : "Released");
     return;
-#elif defined(ARDUINO_T_EMBED_PLUS)
+#elif defined(ARDUINO) && defined(ARDUINO_T_EMBED_PLUS)
     pinMode(BOARD_USER_KEY, INPUT_PULLUP);
     snprintf(buffer, size, "IO6 %s", digitalRead(BOARD_USER_KEY) == LOW ? "Pressed" : "Released");
     return;

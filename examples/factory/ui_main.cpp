@@ -2588,7 +2588,7 @@ void setupGui()
 #if !defined(EXCLUDE_CC1101_SCAN)
     extern app_t ui_cc1101_scan_main;
 #endif
-#if defined(ARDUINO_T_EMBED_PLUS_V2)
+#if defined(ARDUINO_T_EMBED_PLUS_V2) && !defined(EXCLUDE_C5_TOOLS)
     extern app_t ui_wifi_c5_scan_main;
     extern app_t ui_ble_c5_scan_main;
 #endif
@@ -2686,6 +2686,11 @@ void setupGui()
 #endif
 #endif
 
+#if defined(FACTORY_SIMULATOR) && FACTORY_SIMULATOR && !defined(ARDUINO) && FACTORY_HAS_NFC
+    extern app_t ui_nfc_menu_main;
+    register_app("NFC", &img_nfc, &ui_nfc_menu_main);
+#endif
+
 #if !defined(EXCLUDE_AUDIO_RECORDER)
     extern app_t ui_recorder_main;
     register_app("Recorder", &img_microphone, &ui_recorder_main);
@@ -2743,7 +2748,7 @@ void setupGui()
 #if !defined(EXCLUDE_WIFI_TOOLS)
     register_app("WiFi Tools", &img_wifi_tools, &ui_wifi_tools_main);
 #endif
-#if defined(ARDUINO_T_EMBED_PLUS_V2)
+#if defined(ARDUINO_T_EMBED_PLUS_V2) && !defined(EXCLUDE_C5_TOOLS)
     register_app("C5 WiFi Scan", &img_wifi_c5, &ui_wifi_c5_scan_main);
     register_app("C5 BLE Scan", &img_bluetooth, &ui_ble_c5_scan_main);
 #endif
