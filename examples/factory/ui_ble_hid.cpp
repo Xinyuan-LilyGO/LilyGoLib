@@ -12,7 +12,7 @@
 #include "ble_hid_helper.h"
 #include "ui_define.h"
 
-#if !defined(EXCLUDE_BLE_HID)
+#if defined(PLATFORMIO) && !defined(EXCLUDE_BLE_HID)
 
 static constexpr int32_t BLE_HID_SENS_MIN = 1;
 static constexpr int32_t BLE_HID_SENS_MAX = 64;
@@ -246,6 +246,12 @@ static void disconnect_forget_cb(lv_event_t *)
     set_label(state_label, ble_hid_helper::stateText());
 }
 
+static void reconnect_cb(lv_event_t *)
+{
+    ble_hid_helper::reconnect();
+    set_label(state_label, ble_hid_helper::stateText());
+}
+
 static void cleanup()
 {
     if (mouse_timer) {
@@ -329,7 +335,7 @@ void ui_ble_hid_enter(lv_obj_t *parent)
 
     cleanup();
     make_hid_device_name(hid_device_name, sizeof(hid_device_name));
-    page_container = ui_create_app_page(parent, "BLE HID", back_event_handler);
+    page_container = ui_create_app_page(parent, "BLE HID", back_event_handler, false);
 
     lv_obj_t *status_card = ui_create_card(page_container, "Status");
     lv_obj_t *row = ui_create_card_info(status_card, LV_SYMBOL_BLUETOOTH,
@@ -337,6 +343,10 @@ void ui_ble_hid_enter(lv_obj_t *parent)
     broadcast_name_label = lv_obj_get_child(row, lv_obj_get_child_count(row) - 1);
     row = ui_create_card_info(status_card, LV_SYMBOL_BLUETOOTH, "BLE", "Starting");
     state_label = lv_obj_get_child(row, lv_obj_get_child_count(row) - 1);
+    char pairing_code[8] = {};
+    snprintf(pairing_code, sizeof(pairing_code), "%06lu",
+             static_cast<unsigned long>(ble_hid_helper::pairingPasskey()));
+    ui_create_card_info(status_card, LV_SYMBOL_SETTINGS, "Pairing code", pairing_code);
     row = ui_create_card_info(status_card, LV_SYMBOL_KEYBOARD, "Keyboard",
                               keyboard_available() ? "Ready" : "Not detected");
     keyboard_label = lv_obj_get_child(row, lv_obj_get_child_count(row) - 1);
@@ -353,6 +363,8 @@ void ui_ble_hid_enter(lv_obj_t *parent)
     button_label = lv_obj_get_child(row, lv_obj_get_child_count(row) - 1);
     ui_create_card_button(status_card, LV_SYMBOL_CLOSE, "Connection", "Forget",
                           disconnect_forget_cb);
+    ui_create_card_button(status_card, LV_SYMBOL_REFRESH, "Connection", "Reconnect",
+                          reconnect_cb);
 
     lv_obj_t *slider = lv_slider_create(lv_obj_create(status_card));
     lv_slider_set_range(slider, BLE_HID_SENS_MIN, BLE_HID_SENS_MAX);

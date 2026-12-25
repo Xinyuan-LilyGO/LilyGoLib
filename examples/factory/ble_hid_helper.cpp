@@ -9,7 +9,7 @@
 #include "ble_hid_helper.h"
 #include "hal_interface.h"
 
-#if defined(ARDUINO) && !defined(EXCLUDE_BLE_HID)
+#if defined(ARDUINO) && defined(PLATFORMIO) && !defined(EXCLUDE_BLE_HID)
 
 #include <Arduino.h>
 #include <LilyGoLog.h>
@@ -28,10 +28,10 @@ namespace ble_hid_helper
 namespace
 {
 constexpr uint16_t BLE_HID_APPEARANCE = 0x03C0;
-// The legacy advertising packet is limited to 31 bytes.  The board-specific
-// name and HID UUID fit in the primary packet; Appearance is moved to the
-// scan response so scanners that do not merge scan responses still see the
-// correct device name.
+constexpr uint32_t BLE_HID_PAIRING_PASSKEY = 123456;
+// The legacy advertising packet is limited to 31 bytes. Keep the HID service
+// and Appearance in the primary packet and put the board-specific name in the
+// scan response so long board names cannot evict the HID metadata.
 constexpr char BLE_HID_FALLBACK_NAME[] = "BLE HID";
 constexpr uint8_t KEYBOARD_REPORT_ID = 1;
 constexpr uint8_t MOUSE_REPORT_ID = 2;
@@ -39,6 +39,7 @@ constexpr uint32_t KEYBOARD_REPORT_DELAY_MS = 7;
 constexpr uint32_t MOUSE_CLICK_REPORT_DELAY_MS = 7;
 
 volatile bool connected = false;
+volatile bool paired = false;
 volatile bool active = false;
 volatile bool appActive = false;
 volatile bool starting = false;
@@ -51,10 +52,11 @@ char advertisedName[32] = "BLE HID";
 
 void logHeap(const char *stage)
 {
-    LILYGO_LOG_PRINTF("BLEHID %s heap=%u internal=%u psram=%u\n",
+    LILYGO_LOG_PRINTF("BLEHID %s heap=%u internal=%u largest=%u psram=%u\n",
                       stage,
                       static_cast<unsigned>(ESP.getFreeHeap()),
                       static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                      static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
                       static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
 }
 
@@ -63,14 +65,43 @@ class ServerCallbacks : public NimBLEServerCallbacks
     void onConnect(NimBLEServer *server, NimBLEConnInfo &connInfo) override
     {
         connected = true;
+        paired = connInfo.isAuthenticated();
+        LILYGO_LOG_PRINTF("BLEHID connected handle=%u encrypted=%d authenticated=%d\n",
+                          static_cast<unsigned>(connInfo.getConnHandle()),
+                          connInfo.isEncrypted() ? 1 : 0,
+                          connInfo.isAuthenticated() ? 1 : 0);
         server->updateConnParams(connInfo.getConnHandle(), 24, 40, 0, 200);
     }
 
-    void onDisconnect(NimBLEServer *, NimBLEConnInfo &, int) override
+    void onDisconnect(NimBLEServer *, NimBLEConnInfo &connInfo, int reason) override
     {
         connected = false;
+        paired = false;
+        LILYGO_LOG_PRINTF("BLEHID disconnected address=%s reason=%d\n",
+                          connInfo.getAddress().toString().c_str(), reason);
         if (active && appActive) {
-            NimBLEDevice::startAdvertising();
+            const bool restarted = NimBLEDevice::startAdvertising();
+            LILYGO_LOG_PRINTF("BLEHID reconnect advertising=%d\n", restarted ? 1 : 0);
+        }
+    }
+
+    uint32_t onPassKeyDisplay() override
+    {
+        LILYGO_LOG_PRINTF("BLEHID pairing passkey=%06lu\n",
+                          static_cast<unsigned long>(BLE_HID_PAIRING_PASSKEY));
+        return BLE_HID_PAIRING_PASSKEY;
+    }
+
+    void onAuthenticationComplete(NimBLEConnInfo &connInfo) override
+    {
+        paired = connInfo.isEncrypted() && connInfo.isAuthenticated();
+        LILYGO_LOG_PRINTF("BLEHID authentication encrypted=%d authenticated=%d paired=%d\n",
+                          connInfo.isEncrypted() ? 1 : 0,
+                          connInfo.isAuthenticated() ? 1 : 0,
+                          paired ? 1 : 0);
+        NimBLEServer *server = NimBLEDevice::getServer();
+        if (!paired && server) {
+            server->disconnect(connInfo.getConnHandle());
         }
     }
 };
@@ -89,30 +120,39 @@ public:
             LILYGO_LOG_PRINTF("BLEHID init begin name=%s\n", deviceName);
             if (!NimBLEDevice::init(deviceName)) {
                 LILYGO_LOG_PRINTF("BLEHID init failed\n");
-                return false;
+                return failBegin();
             }
             LILYGO_LOG_PRINTF("BLEHID init ok\n");
+            logHeap("after NimBLE init");
         } else {
             LILYGO_LOG_PRINTF("BLEHID reuse existing NimBLE stack\n");
         }
 
         connected = false;
+        paired = false;
         active = true;
+        // Keep the bond in NVS so a previously paired phone can reconnect
+        // without repeating the pairing flow. Display-only plus a fixed
+        // passkey is supported by iOS and Android HID pairing dialogs.
+        NimBLEDevice::setSecurityAuth(true, true, false);
+        NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
+        NimBLEDevice::setSecurityPasskey(BLE_HID_PAIRING_PASSKEY);
+        LILYGO_LOG_PRINTF("BLEHID security bonding=1 mitm=1 sc=0 passkey=%06lu\n",
+                          static_cast<unsigned long>(BLE_HID_PAIRING_PASSKEY));
         server = NimBLEDevice::createServer();
         if (!server) {
             LILYGO_LOG_PRINTF("BLEHID create server failed\n");
-            active = false;
-            return false;
+            return failBegin();
         }
         server->setCallbacks(&callbacks, false);
         server->advertiseOnDisconnect(false);
+        logHeap("after server create");
 
         if (!hid) {
             hid = new NimBLEHIDDevice(server);
             if (!hid) {
                 LILYGO_LOG_PRINTF("BLEHID create HID failed\n");
-                active = false;
-                return false;
+                return failBegin();
             }
             keyboardInput = hid->getInputReport(KEYBOARD_REPORT_ID);
             keyboardOutput = hid->getOutputReport(KEYBOARD_REPORT_ID);
@@ -126,6 +166,7 @@ public:
                 uint8_t leds = 0;
                 keyboardOutput->setValue(&leds, 1);
             }
+            logHeap("after HID characteristics");
         } else {
             if (!keyboardInput) keyboardInput = hid->getInputReport(KEYBOARD_REPORT_ID);
             if (!keyboardOutput) keyboardOutput = hid->getOutputReport(KEYBOARD_REPORT_ID);
@@ -134,13 +175,13 @@ public:
 
         if (!server->start()) {
             LILYGO_LOG_PRINTF("BLEHID server start failed\n");
-            active = false;
-            return false;
+            return failBegin();
         }
+        logHeap("after GATT start");
 
         started = startAdvertising(deviceName);
         if (!started) {
-            active = false;
+            return failBegin();
         }
         return started;
     }
@@ -150,6 +191,7 @@ public:
         active = false;
         releaseKeyboard();
         connected = false;
+        paired = false;
         if (NimBLEDevice::isInitialized()) {
             NimBLEDevice::stopAdvertising();
             if (server) {
@@ -185,6 +227,7 @@ public:
             }
         }
         connected = false;
+        paired = false;
 
         if (started && active && appActive) {
             NimBLEDevice::startAdvertising();
@@ -192,6 +235,16 @@ public:
         LILYGO_LOG_PRINTF("BLEHID disconnect and forget peers=%u result=%d\n",
                           static_cast<unsigned>(peers.size()), success ? 1 : 0);
         return success;
+    }
+
+    bool reconnect()
+    {
+        if (!started || !active || !appActive || connected || !NimBLEDevice::isInitialized()) {
+            return false;
+        }
+        const bool result = NimBLEDevice::startAdvertising();
+        LILYGO_LOG_PRINTF("BLEHID manual reconnect advertising=%d\n", result ? 1 : 0);
+        return result;
     }
 
     void moveMouse(int8_t x, int8_t y, int8_t wheel, int8_t horizontalWheel)
@@ -222,13 +275,19 @@ public:
     }
 
 private:
+    bool failBegin()
+    {
+        active = false;
+        started = false;
+        return false;
+    }
+
     bool startAdvertising(const char *deviceName)
     {
         if (!server) {
             return false;
         }
 
-        NimBLEDevice::setSecurityAuth(false, false, false);
         NimBLEAdvertising *advertising = server->getAdvertising();
         if (!advertising) {
             LILYGO_LOG_PRINTF("BLEHID advertising object missing\n");
@@ -237,32 +296,35 @@ private:
         advertising->stop();
         advertising->reset();
         advertising->clearData();
-        if (!advertising->setPreferredParams(32, 80)) {
-            LILYGO_LOG_PRINTF("BLEHID advertising preferred params failed\n");
+        const char *name = deviceName && deviceName[0] ? deviceName : BLE_HID_FALLBACK_NAME;
+        NimBLEAdvertisementData advData;
+        if (!advData.setFlags(BLE_HS_ADV_F_BREDR_UNSUP | BLE_HS_ADV_F_DISC_GEN) ||
+                !advData.addServiceUUID(NimBLEUUID(static_cast<uint16_t>(0x1812))) ||
+                !advData.setAppearance(BLE_HID_APPEARANCE)) {
+            LILYGO_LOG_PRINTF("BLEHID primary advertising data overflow\n");
             return false;
         }
 
-        NimBLEAdvertisementData advertisingData;
-        if (!advertisingData.setFlags(BLE_HS_ADV_F_BREDR_UNSUP | BLE_HS_ADV_F_DISC_GEN) ||
-                !advertisingData.setName(deviceName && deviceName[0] ? deviceName : BLE_HID_FALLBACK_NAME, true) ||
-                !advertisingData.addServiceUUID(NimBLEUUID(static_cast<uint16_t>(0x1812)))) {
-            LILYGO_LOG_PRINTF("BLEHID advertising data does not fit\n");
-            return false;
-        }
-
+        /* Keep the primary packet within 31 bytes by placing the name in the
+         * scan response. A 22-byte board name cannot share that packet with
+         * the 6-byte private manufacturer marker, so retain the full name and
+         * omit only the optional marker in that case. */
         NimBLEAdvertisementData scanData;
-        if (!scanData.setAppearance(BLE_HID_APPEARANCE)) {
-            LILYGO_LOG_PRINTF("BLEHID scan response data does not fit\n");
+        if (!scanData.setName(name, true)) {
+            LILYGO_LOG_PRINTF("BLEHID scan response name rejected\n");
             return false;
         }
-        if (!advertising->setAdvertisementData(advertisingData) ||
+        if (!scanData.setManufacturerData("LilyGo")) {
+            LILYGO_LOG_PRINTF("BLEHID scan response manufacturer data omitted\n");
+        }
+        if (!advertising->setAdvertisementData(advData) ||
                 !advertising->setScanResponseData(scanData) ||
-                !advertising->setConnectableMode(BLE_GAP_CONN_MODE_UND)) {
-            LILYGO_LOG_PRINTF("BLEHID advertising configuration failed\n");
+                !advertising->setConnectableMode(BLE_GAP_CONN_MODE_UND) ||
+                !advertising->setDiscoverableMode(BLE_GAP_DISC_MODE_GEN)) {
+            LILYGO_LOG_PRINTF("BLEHID advertising data rejected\n");
             return false;
         }
         advertising->enableScanResponse(true);
-
         if (!advertising->start()) {
             LILYGO_LOG_PRINTF("BLEHID advertising start failed\n");
             return false;
@@ -516,9 +578,24 @@ bool isConnected()
     return connected;
 }
 
+bool isPaired()
+{
+    return paired;
+}
+
+bool reconnect()
+{
+    return compositeHid.reconnect();
+}
+
 bool disconnectAndForget()
 {
     return compositeHid.disconnectAndForget();
+}
+
+uint32_t pairingPasskey()
+{
+    return BLE_HID_PAIRING_PASSKEY;
 }
 
 void moveMouse(int8_t x, int8_t y, int8_t wheel, int8_t horizontalWheel)
@@ -536,23 +613,6 @@ void typeChar(char character)
     compositeHid.typeChar(character);
 }
 
-} // namespace ble_hid_helper
-
-#else
-
-namespace ble_hid_helper
-{
-bool startAsync(const char *, uint32_t) { return false; }
-void poll() {}
-void stop(uint32_t) {}
-State state() { return State::UNAVAILABLE; }
-const char *stateText() { return "N.A"; }
-bool isStarted() { return false; }
-bool isConnected() { return false; }
-bool disconnectAndForget() { return false; }
-void moveMouse(int8_t, int8_t, int8_t, int8_t) {}
-void clickMouse(uint8_t) {}
-void typeChar(char) {}
 } // namespace ble_hid_helper
 
 #endif

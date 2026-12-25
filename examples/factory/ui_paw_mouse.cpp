@@ -351,7 +351,11 @@ static int8_t clamp_hid_delta(float value)
 
 static bool check_sensor_available(void)
 {
+#if FACTORY_SIMULATOR
+    return true;
+#else
     return (hw_get_device_online() & HW_PAW_A350_ONLINE);
+#endif
 }
 
 static void update_sensitivity_label()

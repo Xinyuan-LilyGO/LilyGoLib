@@ -14,6 +14,9 @@
 #include <unistd.h>
 #define SDL_MAIN_HANDLED        /*To fix SDL's "undefined reference to WinMain" issue*/
 #include <SDL2/SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include "drivers/sdl/lv_sdl_mouse.h"
 #include "drivers/sdl/lv_sdl_mousewheel.h"
 #include "drivers/sdl/lv_sdl_keyboard.h"
@@ -41,7 +44,7 @@ static void lv_log_print_g_cb(lv_log_level_t level, const char * buf)
 #endif
 
 
-void hal_setup(void)
+bool hal_setup(void)
 {
     // Workaround for sdl2 `-m32` crash
     // https://bugs.launchpad.net/ubuntu/+source/libsdl2/+bug/1775067/comments/7
@@ -58,22 +61,41 @@ void hal_setup(void)
 
 
     lvDisplay = lv_sdl_window_create(SDL_HOR_RES, SDL_VER_RES);
+    if (!lvDisplay) {
+        LILYGO_LOG_E("SDL display initialization failed: %s", SDL_GetError());
+        return false;
+    }
     lvMouse = lv_sdl_mouse_create();
     lvMouseWheel = lv_sdl_mousewheel_create();
     lvKeyboard = lv_sdl_keyboard_create();
+    if (!lvMouse || !lvMouseWheel || !lvKeyboard) {
+        LILYGO_LOG_E("SDL input initialization failed");
+        return false;
+    }
+    return true;
+}
+
+static void hal_loop_iteration(void)
+{
+    static Uint32 lastTick = SDL_GetTicks();
+    fflush(stdout);
+    SDL_Delay(5);
+    Uint32 current = SDL_GetTicks();
+    lv_tick_inc(current - lastTick); // Update the tick timer. Tick is new for LVGL 9
+    lastTick = current;
+    lv_timer_handler(); // Update the UI-
 }
 
 void hal_loop(void)
 {
-    Uint32 lastTick = SDL_GetTicks();
+#ifdef __EMSCRIPTEN__
+    // Keep the browser event loop responsive for SDL input, rendering, and automation.
+    emscripten_set_main_loop(hal_loop_iteration, 0, 1);
+#else
     while (1) {
-        fflush(stdout);
-        SDL_Delay(5);
-        Uint32 current = SDL_GetTicks();
-        lv_tick_inc(current - lastTick); // Update the tick timer. Tick is new for LVGL 9
-        lastTick = current;
-        lv_timer_handler(); // Update the UI-
+        hal_loop_iteration();
     }
+#endif
 }
 
 
@@ -81,7 +103,9 @@ extern "C" int main(void)
 {
     lv_init();
 
-    hal_setup();
+    if (!hal_setup()) {
+        return 1;
+    }
     LILYGO_LOG_PRINTF("hello lvgl\n");
     //****************** */
     hw_init();

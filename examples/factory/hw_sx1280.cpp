@@ -281,7 +281,7 @@ void hw_get_radio_rx(radio_rx_params_t &params)
         LILYGO_LOG_PRINTLN(F(" dB"));
     }
 #else
-    params.length = 0;
+    hw_simulator_radio_receive(params);
 #endif
 }
 

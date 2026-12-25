@@ -3,16 +3,16 @@
   "devices": {
     "lora-pager": [
       {
-        "file": "tlora-pager-sx1262-factory-20261007-0x0.bin",
-        "date": "2026-10-07",
+        "file": "tlora-pager-sx1262-factory-20261222-0x0.bin",
+        "date": "2026-12-22",
         "size": 16711680,
         "chip": "ESP32-S3",
         "offset": 0,
         "variant": "SX1262"
       },
       {
-        "file": "tlora-pager-lr1121-factory-20261007-0x0.bin",
-        "date": "2026-10-07",
+        "file": "tlora-pager-lr1121-factory-20261222-0x0.bin",
+        "date": "2026-12-22",
         "size": 16711680,
         "chip": "ESP32-S3",
         "offset": 0,
@@ -21,8 +21,8 @@
     ],
     "vibe-pager": [
       {
-        "file": "tvibe-pager-factory-20261117-0x0.bin",
-        "date": "2026-11-17",
+        "file": "tvibe-pager-factory-20261222-0x0.bin",
+        "date": "2026-12-22",
         "size": 16711680,
         "chip": "ESP32-S3",
         "offset": 0
