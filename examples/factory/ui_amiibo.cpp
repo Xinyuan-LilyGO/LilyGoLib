@@ -13,6 +13,10 @@
 #if defined(ARDUINO) && defined(USING_ST25R3916) && !defined(EXCLUDE_NFC_MFC) && \
     !defined(EXCLUDE_AMIIBO)
 
+#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 6
+#include <lvgl_private.h>  // lv_image_cache_drop
+#endif
+
 #include <SD.h>
 #if defined(USING_FATFS)
 #include <FFat.h>

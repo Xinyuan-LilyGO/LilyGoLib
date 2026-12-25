@@ -9,6 +9,7 @@
  * application pages.
  */
 #pragma once
+#include "factory_features.h"
 #ifdef ARDUINO
 #include <Arduino.h>
 #include <LilyGoLib.h>
@@ -63,7 +64,8 @@ enum {
  * Keep this separate from the touch capability macros: defining a touch macro
  * would incorrectly enable touch-specific layout and input code on Embed Plus.
  */
-#if (defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2) || \
+#if (defined(ARDUINO_T_EMBED) && FACTORY_HAS_XIAOZHI) || \
+    (defined(ARDUINO_T_EMBED_PLUS) || defined(ARDUINO_T_EMBED_PLUS_V2) || \
      defined(USING_TOUCHPAD)) || \
     defined(USING_INPUT_DEV_TOUCHPAD) || defined(HAS_TOUCHSCREEN)
 #define FACTORY_HAS_SOFT_KEYBOARD 1
@@ -387,6 +389,13 @@ void ui_t_embed_ws2812_suspend(void);
 void ui_t_embed_ws2812_resume(void);
 void ui_t_embed_ws2812_set_status_color(uint8_t red, uint8_t green, uint8_t blue);
 void ui_t_embed_ws2812_clear_status_color(void);
+#endif
+
+#if defined(ARDUINO_T_VIBE_PAGER)
+// The foreground page draws one logical row, mirrored onto the two Pager strips.
+using UiPagerLedFrame = void (*)(uint32_t *pixels, unsigned count, uint32_t now);
+void ui_ws2812_app_enter(UiPagerLedFrame render);
+void ui_ws2812_app_exit(void);
 #endif
 
 #ifndef M_PI

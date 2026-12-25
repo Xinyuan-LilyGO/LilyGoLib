@@ -12,6 +12,11 @@ compile_commands.json
 *.ino.cpp.d
 *.o
 *.a
+
+# Factory Xiaozhi prebuilt libraries
+!/src/esp32s3/libfactory_assets.a
+!/src/esp32s3/libpager_opus.a
+
 *.elf
 *.map
 
