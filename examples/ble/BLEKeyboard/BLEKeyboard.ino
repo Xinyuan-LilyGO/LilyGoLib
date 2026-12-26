@@ -11,7 +11,7 @@
 
 #ifdef ARDUINO_T_LORA_PAGER
 
-#include <BleKeyboard.h>
+#include "BleKeyboard.h"
 BleKeyboard bleKeyboard(USB_PRODUCT);
 
 
