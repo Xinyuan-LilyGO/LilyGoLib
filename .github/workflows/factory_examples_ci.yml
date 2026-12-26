@@ -49,4 +49,4 @@ jobs:
       category: factory
       boards_file: .github/examples/boards.json
       examples_file: .github/examples/factory_examples.json
-      full_matrix: ${{ inputs.full_matrix }}
+      full_matrix: ${{ inputs.full_matrix || false }}

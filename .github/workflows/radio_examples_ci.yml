@@ -49,4 +49,4 @@ jobs:
       category: radio
       boards_file: .github/examples/boards.json
       examples_file: .github/examples/radio_examples.json
-      full_matrix: ${{ inputs.full_matrix }}
+      full_matrix: ${{ inputs.full_matrix || false }}
