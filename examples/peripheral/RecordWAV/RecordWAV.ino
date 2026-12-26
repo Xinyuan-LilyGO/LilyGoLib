@@ -44,8 +44,7 @@ void setup()
         delay(1000);
     }
     // Record 5 seconds of audio data
-    // inputDev->recordWAV(5, &wav_buffer, &wav_size, 16000, 2);
-    instance.codec.recordWAV(5, &wav_buffer, &wav_size, 16000, 2);
+    inputDev->recordWAV(5, &wav_buffer, &wav_size, 16000, 2);
 
 
     while (wav_size == 0) {
@@ -66,8 +65,7 @@ void setup()
     // T-Watch-S3 , T-Watch-S3-Plus , T-Watch-Ultra brightness level is 0 ~ 255
     instance.setBrightness(DEVICE_MAX_BRIGHTNESS_LEVEL);
 
-    // outputDev->setVolume(100);
-    instance.codec.setVolume(100);
+    outputDev->setVolume(100);
 
     lv_label_set_text_fmt(label1, "Wav size: %u bytes\nPlaying...", wav_size);
 }
@@ -76,7 +74,6 @@ void loop()
 {
     lv_task_handler();
 
-    // outputDev->playWAV((uint8_t *)wav_buffer, wav_size);
-    instance.codec.playWAV((uint8_t *)wav_buffer, wav_size);
+    outputDev->playWAV((uint8_t *)wav_buffer, wav_size);
     delay(3000);
 }

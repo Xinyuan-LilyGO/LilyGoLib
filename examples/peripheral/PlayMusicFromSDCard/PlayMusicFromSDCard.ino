@@ -26,19 +26,19 @@ public:
     }
     bool begin()
     {
-        Serial.printf("bps:%d channels:%u hertz:%u\n", bps, channels, hertz);
+        Serial.printf("bps:%u channels:%u hertz:%u\n", bitsPerSample, channels, hertz);
         if (hertz != 16000 || hertz != 32000 || hertz != 24000 || hertz != 41000 || hertz == 0) {
             hertz = 16000;
         }
         channels = 2;
-        alreadyBeing = _codec->open(bps, channels, hertz ) != -1;
+        alreadyBeing = _codec->open(bitsPerSample, channels, hertz ) != -1;
         return alreadyBeing;
     };
 
     bool SetBitsPerSample(int bits)
     {
-        Serial.printf("Set bps : %u\n", bps);
-        bps = bits;
+        Serial.printf("Set bps : %u\n", bitsPerSample);
+        bitsPerSample = bits;
         return true;
     }
     bool SetChannels(int chan)
@@ -54,7 +54,7 @@ public:
         if (alreadyBeing) {
             _codec->close();
         }
-        alreadyBeing = _codec->open(bps, channels, hertz ) != -1;
+        alreadyBeing = _codec->open(bitsPerSample, channels, hertz ) != -1;
         return true;
     }
 
@@ -78,6 +78,7 @@ public:
     }
 private:
     bool alreadyBeing = false;
+    uint8_t bitsPerSample = 16;
     EspCodec *_codec;
 };
 
