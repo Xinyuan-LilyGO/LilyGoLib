@@ -24,10 +24,11 @@ def build_examples(root, board, examples, libraries, arduino_cli="arduino-cli"):
         sketch, radio = example["sketch"], example["radio"]
         if not IDENTIFIER.fullmatch(radio):
             raise ValueError("Invalid radio identifier")
+        partition_scheme = "custom" if Path(sketch).parts[0] == "factory" else "app3M_fat9M_16MB"
         path = sketch_path(root, sketch)
         fqbn = (f"esp32:esp32:{board}:UploadSpeed=921600,USBMode=hwcdc,CDCOnBoot=cdc,"
                 "MSCOnBoot=default,DFUOnBoot=default,UploadMode=default,CPUFreq=240,"
-                "PartitionScheme=app3M_fat9M_16MB,DebugLevel=none,LoopCore=1,EventsCore=1,"
+                f"PartitionScheme={partition_scheme},DebugLevel=none,LoopCore=1,EventsCore=1,"
                 f"EraseFlash=none,JTAGAdapter=default,Revision={radio}")
         commands.append((sketch, radio, [arduino_cli, "compile", "--fqbn", fqbn,
                                  "--library", str(root), "--libraries", str(libraries), str(path)]))
