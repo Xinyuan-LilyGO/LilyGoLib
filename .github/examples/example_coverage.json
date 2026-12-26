@@ -15,6 +15,9 @@
                 "sensor/BHI260AP_6DoF/BHI260AP_6DoF.ino"
             ]
         },
+        "factory": {
+            "default": "all"
+        },
         "radio": {
             "default": "representative",
             "all_board_examples": [

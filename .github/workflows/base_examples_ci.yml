@@ -4,8 +4,46 @@ run-name: Base examples (${{ inputs.full_matrix && 'all boards' || 'default cove
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    paths:
+      - 'examples/ble/**'
+      - 'examples/helloworld/**'
+      - 'examples/peripheral/**'
+      - 'examples/power/**'
+      - 'examples/sensor/**'
+      - 'examples/sleep/**'
+      - 'src/**'
+      - 'variants/**'
+      - 'boards/**'
+      - 'platformio.ini'
+      - 'library.json'
+      - 'library.properties'
+      - '.github/examples/base_examples.json'
+      - '.github/examples/boards.json'
+      - '.github/examples/example_coverage.json'
+      - '.github/scripts/**'
+      - '.github/workflows/base_examples_ci.yml'
+      - '.github/workflows/examples_build_reusable.yml'
   push:
     branches: [master]
+    paths:
+      - 'examples/ble/**'
+      - 'examples/helloworld/**'
+      - 'examples/peripheral/**'
+      - 'examples/power/**'
+      - 'examples/sensor/**'
+      - 'examples/sleep/**'
+      - 'src/**'
+      - 'variants/**'
+      - 'boards/**'
+      - 'platformio.ini'
+      - 'library.json'
+      - 'library.properties'
+      - '.github/examples/base_examples.json'
+      - '.github/examples/boards.json'
+      - '.github/examples/example_coverage.json'
+      - '.github/scripts/**'
+      - '.github/workflows/base_examples_ci.yml'
+      - '.github/workflows/examples_build_reusable.yml'
   workflow_dispatch:
     inputs:
       full_matrix:

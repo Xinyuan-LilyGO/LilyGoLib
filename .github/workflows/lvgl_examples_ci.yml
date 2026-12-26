@@ -4,8 +4,36 @@ run-name: LVGL examples (${{ inputs.full_matrix && 'all boards' || 'default cove
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    paths:
+      - 'examples/lvgl/**'
+      - 'src/**'
+      - 'variants/**'
+      - 'boards/**'
+      - 'platformio.ini'
+      - 'library.json'
+      - 'library.properties'
+      - '.github/examples/lvgl_examples.json'
+      - '.github/examples/boards.json'
+      - '.github/examples/example_coverage.json'
+      - '.github/scripts/**'
+      - '.github/workflows/lvgl_examples_ci.yml'
+      - '.github/workflows/examples_build_reusable.yml'
   push:
     branches: [master]
+    paths:
+      - 'examples/lvgl/**'
+      - 'src/**'
+      - 'variants/**'
+      - 'boards/**'
+      - 'platformio.ini'
+      - 'library.json'
+      - 'library.properties'
+      - '.github/examples/lvgl_examples.json'
+      - '.github/examples/boards.json'
+      - '.github/examples/example_coverage.json'
+      - '.github/scripts/**'
+      - '.github/workflows/lvgl_examples_ci.yml'
+      - '.github/workflows/examples_build_reusable.yml'
   workflow_dispatch:
     inputs:
       full_matrix:

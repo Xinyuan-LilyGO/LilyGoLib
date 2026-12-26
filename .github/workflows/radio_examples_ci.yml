@@ -4,8 +4,36 @@ run-name: Radio examples (${{ inputs.full_matrix && 'all boards' || 'default cov
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    paths:
+      - 'examples/radio/**'
+      - 'src/**'
+      - 'variants/**'
+      - 'boards/**'
+      - 'platformio.ini'
+      - 'library.json'
+      - 'library.properties'
+      - '.github/examples/radio_examples.json'
+      - '.github/examples/boards.json'
+      - '.github/examples/example_coverage.json'
+      - '.github/scripts/**'
+      - '.github/workflows/radio_examples_ci.yml'
+      - '.github/workflows/examples_build_reusable.yml'
   push:
     branches: [master]
+    paths:
+      - 'examples/radio/**'
+      - 'src/**'
+      - 'variants/**'
+      - 'boards/**'
+      - 'platformio.ini'
+      - 'library.json'
+      - 'library.properties'
+      - '.github/examples/radio_examples.json'
+      - '.github/examples/boards.json'
+      - '.github/examples/example_coverage.json'
+      - '.github/scripts/**'
+      - '.github/workflows/radio_examples_ci.yml'
+      - '.github/workflows/examples_build_reusable.yml'
   workflow_dispatch:
     inputs:
       full_matrix:

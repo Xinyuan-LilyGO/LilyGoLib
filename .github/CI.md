@@ -14,9 +14,16 @@ is selected instead.
 
 | Workflow | Coverage |
 | --- | --- |
+| [FactoryExamples](workflows/factory_examples_ci.yml) | Factory example on all supported boards |
 | [LvglExamples](workflows/lvgl_examples_ci.yml) | All LVGL examples on one representative board |
-| [BaseExamples](workflows/base_examples_ci.yml) | Factory, hello world, board and peripheral examples on all supported boards; the listed GPS parsing, time formatting/synchronization, SD benchmark and sensor stream examples use one representative board |
+| [BaseExamples](workflows/base_examples_ci.yml) | Hello world, board and peripheral examples on all supported boards; the listed GPS parsing, time formatting/synchronization, SD benchmark and sensor stream examples use one representative board |
 | [RadioExamples](workflows/radio_examples_ci.yml) | One transmit example per radio family on all supported boards; remaining examples on one representative board |
+
+Pull requests and pushes to `master` use path filters. Factory changes run
+`FactoryExamples`, and LVGL, radio, and base example changes select their
+corresponding workflows. Changes to shared library code, board metadata,
+manifests, CI matrices, scripts, or the reusable workflow run each affected
+build workflow.
 
 The broader base coverage retains the GPS initialization, RTC alarm, SD test,
 sensor Euler, audio, power, and sleep examples across their supported boards.

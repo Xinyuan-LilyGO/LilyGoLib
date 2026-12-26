@@ -1,0 +1,52 @@
+name: FactoryExamples
+run-name: Factory examples (${{ inputs.full_matrix && 'all boards' || 'default coverage' }})
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'examples/factory/**'
+      - 'src/**'
+      - 'variants/**'
+      - 'boards/**'
+      - 'platformio.ini'
+      - 'library.json'
+      - 'library.properties'
+      - '.github/examples/factory_examples.json'
+      - '.github/examples/boards.json'
+      - '.github/examples/example_coverage.json'
+      - '.github/scripts/**'
+      - '.github/workflows/factory_examples_ci.yml'
+      - '.github/workflows/examples_build_reusable.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'examples/factory/**'
+      - 'src/**'
+      - 'variants/**'
+      - 'boards/**'
+      - 'platformio.ini'
+      - 'library.json'
+      - 'library.properties'
+      - '.github/examples/factory_examples.json'
+      - '.github/examples/boards.json'
+      - '.github/examples/example_coverage.json'
+      - '.github/scripts/**'
+      - '.github/workflows/factory_examples_ci.yml'
+      - '.github/workflows/examples_build_reusable.yml'
+  workflow_dispatch:
+    inputs:
+      full_matrix:
+        description: Build the Factory example on every supported board
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  run-factory-example:
+    uses: ./.github/workflows/examples_build_reusable.yml
+    with:
+      category: factory
+      boards_file: .github/examples/boards.json
+      examples_file: .github/examples/factory_examples.json
+      full_matrix: ${{ inputs.full_matrix }}

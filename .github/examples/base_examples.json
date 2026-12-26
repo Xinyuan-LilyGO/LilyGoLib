@@ -1,7 +1,6 @@
 [
     "ble/BLEKeyboard/BLEKeyboard.ino",
     "ble/BLEMouse/BLEMouse.ino",
-    "factory/factory.ino",
     "helloworld/helloworld.ino",
     "peripheral/DisplayBrightness/DisplayBrightness.ino",
     "peripheral/DisplayRotation/DisplayRotation.ino",
