@@ -2,6 +2,10 @@ name: RadioExamples
 run-name: Radio examples (${{ inputs.full_matrix && 'all boards' || 'default coverage' }})
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [master]
   workflow_dispatch:
     inputs:
       full_matrix:
